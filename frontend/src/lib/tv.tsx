@@ -58,11 +58,15 @@ type TvState = {
     savedLayout: SavedLayout | null
     /** The screen that picking a channel puts it on */
     activeTileId: string
-    /** Switches multiview to a grid. Screens that are still in the grid keep their place, and what they show. */
+    /**
+     * Switches multiview to a grid. Screens that are still in the grid keep their place, and what they show. Screens
+     * that fall out of it but show something take the place of empty ones, so a smaller grid keeps what's playing.
+     */
     setGrid: (grid: Grid) => void
     /**
      * Switches to a custom layout. The screens keep what they show, in the order of their numbers, and screens are
-     * added or removed to match. If the selected screen shows something, the first added one is selected instead.
+     * added or removed to match, where removed screens that show something take the place of empty ones, like with
+     * {@link setGrid}. If the selected screen shows something, the first added one is selected instead.
      *
      * @param stack the order the screens are drawn in, from the bottom up, as their indexes. In the order of their
      *              numbers if left out.
@@ -124,26 +128,25 @@ export function TvProvider({children}: { children: ReactNode }) {
     }, []);
 
     const setGrid = useCallback((grid: Grid) => setScreens((current) => {
-        const tiles: Tile[] = [];
+        const kept: (Tile | undefined)[] = [];
         for (let row = 0; row < grid.rows; row++) {
             for (let column = 0; column < grid.columns; column++) {
-                let existing: Tile | undefined;
                 if (current.layout.kind === 'grid') {
                     // Screens keep their place in the grid, like when resizing a table
                     const previous = current.layout.grid;
-                    existing = row < previous.rows && column < previous.columns ? current.tiles[row * previous.columns + column] : undefined;
+                    kept.push(row < previous.rows && column < previous.columns ? current.tiles[row * previous.columns + column] : undefined);
                 } else {
                     // Custom layouts have no rows and columns, so the screens go in the order of their numbers
-                    existing = current.tiles[row * grid.columns + column];
+                    kept.push(current.tiles[row * grid.columns + column]);
                 }
-                tiles.push(existing ?? newTile());
             }
         }
+        const tiles = fill(current.tiles, kept);
         return {tiles, activeTileId: keepActive(tiles, current.activeTileId), layout: {kind: 'grid', grid}};
     }), []);
 
     const setFrames = useCallback((frames: Frame[], stack?: number[]) => setScreens((current) => {
-        const tiles = frames.map((_, index) => current.tiles[index] ?? newTile());
+        const tiles = fill(current.tiles, frames.map((_, index) => current.tiles[index]));
         const order = stack && stack.length === frames.length ? stack : frames.map((_, index) => index);
         // Picking a channel next fills the first new screen, such as the small one of a picture in picture, unless the
         // selected screen is still empty
@@ -309,6 +312,17 @@ export function hasFrames(layout: Layout, tiles: Tile[], frames: Frame[], stack?
         const frame = layout.frames[tile.id];
         return close(frame.x, frames[index].x) && close(frame.y, frames[index].y) && close(frame.size, frames[index].size);
     }) && layout.stack.every((id, layer) => tiles[order[layer]]?.id === id);
+}
+
+/**
+ * @return the screens of a new layout: the ones in it keep their place, and the ones left out that show something take
+ * the place of empty ones, in the order of their numbers. Any places left are filled with new screens.
+ *
+ * @param kept for each place in the new layout, the screen that keeps it, if any
+ */
+function fill(tiles: Tile[], kept: (Tile | undefined)[]): Tile[] {
+    const leftOut = tiles.filter((tile) => tile.channelId && !kept.includes(tile));
+    return kept.map((tile) => tile?.channelId ? tile : leftOut.shift() ?? tile ?? newTile());
 }
 
 /**
