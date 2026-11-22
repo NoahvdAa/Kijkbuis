@@ -442,7 +442,8 @@ export function Player({
                     play();
                 }
             }}
-            className="absolute inset-0 cursor-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            // Inherits so the pointer hides along with the controls
+            className="absolute inset-0 cursor-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         />}
 
         {/*
