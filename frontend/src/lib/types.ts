@@ -129,6 +129,20 @@ export type ActiveStream = {
     transcoding: boolean
     sourceVideoCodec: string | null
     sourceInterlaced: boolean
+    /** The size the channel is shown at, if known */
+    sourceWidth: number | null
+    sourceHeight: number | null
+    sourceFrameRate: number | null
+    /**
+     * The video the viewer gets, which is the channel's unless it's transcoded. Null without video, and until ffmpeg
+     * is producing the stream.
+     */
+    outputVideoCodec: string | null
+    outputWidth: number | null
+    outputHeight: number | null
+    outputFrameRate: number | null
+    /** What the viewer downloads on average since the stream started, video and sound together */
+    averageBitrateKbps: number | null
     startedAt: string
     user: { id: string, username: string, displayName: string }
     /** What the stream keeps in memory: its segments, init files and playlists */

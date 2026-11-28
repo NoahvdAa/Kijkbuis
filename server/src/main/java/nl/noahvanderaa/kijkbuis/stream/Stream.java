@@ -63,6 +63,16 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
     private boolean listingInput = false;
     private SourceVideo foundVideo = null;
     private final List<SourceAudio> foundAudio = new ArrayList<>();
+    /**
+     * Whether ffmpeg is listing what it makes of the input, which comes after the input
+     */
+    private boolean listingOutput = false;
+    /**
+     * The video the viewer gets, which is the channel's unless it's transcoded. ffmpeg lists it once it starts
+     * producing the stream.
+     */
+    private volatile SourceVideo outputVideo = null;
+    private final BitrateMeter bitrate;
     private final CompletableFuture<Void> ready = new CompletableFuture<>();
     private final Deque<String> log = new ArrayDeque<>();
     private volatile long lastRequestedAt = System.currentTimeMillis();
@@ -92,6 +102,7 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
         this.quality = quality;
         this.plan = plan;
         this.maxSourceHeight = maxSourceHeight;
+        this.bitrate = new BitrateMeter(FfmpegCommand.playedPlaylists(plan));
     }
 
     /**
@@ -145,8 +156,12 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
             return;
         }
         this.files.put(name, data);
+        if (!name.endsWith(".m3u8")) {
+            return;
+        }
 
-        if (name.endsWith(".m3u8") && this.playable() && this.ready.complete(null)) {
+        this.bitrate.count(name, data, this.files);
+        if (this.playable() && this.ready.complete(null)) {
             // Give the viewer the full idle timeout to start playing
             this.lastRequestedAt = System.currentTimeMillis();
         }
@@ -355,6 +370,16 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
         // The size it's shown at, so non-square pixels are accounted for
         obj.addProperty("sourceWidth", video != null && video.width() > 0 ? video.width() : null);
         obj.addProperty("sourceHeight", video != null && video.height() > 0 ? video.height() : null);
+        obj.addProperty("sourceFrameRate", video != null && video.frameRate() > 0 ? video.frameRate() : null);
+        // The video the viewer gets, in the same way. It's the channel's unless it's transcoded, and only known once
+        // ffmpeg is producing the stream.
+        SourceVideo output = this.outputVideo;
+        obj.addProperty("outputVideoCodec", output != null ? output.codec() : null);
+        obj.addProperty("outputWidth", output != null && output.width() > 0 ? output.width() : null);
+        obj.addProperty("outputHeight", output != null && output.height() > 0 ? output.height() : null);
+        obj.addProperty("outputFrameRate", output != null && output.frameRate() > 0 ? output.frameRate() : null);
+        // What the viewer downloads on average, video and sound together
+        obj.addProperty("averageBitrateKbps", this.bitrate.averageKbps());
         // Whether the channel is over the size limit for transcoding, so it only plays at its own quality
         obj.addProperty("tooLargeToTranscode", video != null && !video.fitsIn(this.maxSourceHeight));
         // Channels with both video and sound can play audio only
@@ -385,7 +410,7 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
                 // The stream URL usually contains provider credentials, keep those out of the logs
                 line = line.replace(this.channel.streamUrl(), "<stream url>");
                 LOGGER.debug("[ffmpeg {}] {}", this.id, line);
-                this.detectSource(line);
+                this.detectStreams(line);
                 synchronized (this.log) {
                     if (this.log.size() == LOG_LINES) {
                         this.log.removeFirst();
@@ -399,10 +424,22 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
     }
 
     /**
-     * Collects what ffmpeg lists of the input, until it moves on to the output. Its output's streams are listed in the
-     * same way, so those are left out.
+     * Collects what ffmpeg lists of the input, and then of the output, which it lists in the same way.
      */
-    private synchronized void detectSource(@NotNull String line) {
+    private synchronized void detectStreams(@NotNull String line) {
+        this.detectSource(line);
+        if (line.startsWith("Output #")) {
+            this.listingOutput = true;
+        } else if (this.listingOutput && this.outputVideo == null) {
+            // The output only has the one video stream, if any
+            this.outputVideo = SourceVideo.parse(line);
+        }
+    }
+
+    /**
+     * Collects what ffmpeg lists of the input, until it moves on to the output.
+     */
+    private void detectSource(@NotNull String line) {
         if (this.source.isDone()) {
             return;
         }

@@ -80,6 +80,7 @@ const response = await fetch('/api/streams', {
 });
 const stream = await response.json();
 // { id, channelId, playlistUrl, quality, transcoding, sourceVideoCodec, sourceInterlaced, sourceWidth, sourceHeight,
+//   sourceFrameRate, outputVideoCodec, outputWidth, outputHeight, outputFrameRate, averageBitrateKbps,
 //   tooLargeToTranscode, sourceHasAudio, audioBitrateKbps, audioTracks }
 ```
 
@@ -322,6 +323,9 @@ Admins also see `streamUrl` and `epgChannelOverride` on channels.
 - `GET /api/streams` lists every running stream, the longest running first. Each one is a stream as described above,
   plus `channelName`, `channelLogoUrl`, `startedAt`, `user` (`{ id, username, displayName, privileges, groups }`) and
   `memory`: `{ files, bytes }`, what the stream keeps in memory (its segments, init files and playlists).
+- The `source*` fields describe what the channel sends, and the `output*` fields the video the viewer gets, which only
+  differs when it's transcoded. The `output*` fields are `null` without video. `averageBitrateKbps` is what the viewer
+  downloads on average since the stream started, video and sound together (`null` until the first segment).
 - Admins can stop anyone's stream with `DELETE /api/streams/<id>`. The viewer's player then gets `410 Gone` for its
   files (for 10 minutes), and should show the error instead of starting a new stream like it would after a `404`.
 

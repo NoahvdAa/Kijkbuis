@@ -1,10 +1,10 @@
 import {createFileRoute, Link} from '@tanstack/react-router';
 import {useCallback} from 'react';
 import {api} from '#/lib/api';
-import {formatBytes, playlistStatus, useAction, useReloadEvery} from '#/lib/admin';
+import {formatBitrate, formatBytes, playlistStatus, useAction, useReloadEvery} from '#/lib/admin';
 import {loadPluginSections} from '#/lib/plugins';
 import {codecName} from '#/lib/media';
-import {qualityName, useProfiles} from '#/lib/profiles';
+import {AUDIO_QUALITY, qualityName, useProfiles} from '#/lib/profiles';
 import {formatAgo, formatDuration, useNow} from '#/lib/time';
 import type {ActiveStream, Playlist, Profile} from '#/lib/types';
 import {AdminSection, Badge, ErrorText, StatusLight} from '#/components/admin/AdminParts';
@@ -61,6 +61,8 @@ function StreamCard({stream, profiles, now}: { stream: ActiveStream, profiles: P
     const stopStream = useCallback(() => api(`/api/streams/${stream.id}`, {method: 'DELETE'}), [stream.id]);
     const stop = useAction(stopStream);
     const quality = qualityName(stream.quality, profiles);
+    // Audio only streams leave the channel's video out
+    const hasVideo = stream.quality !== AUDIO_QUALITY;
 
     return <div className="flex gap-4 border border-line p-4">
         <ChannelLogo channel={{name: stream.channelName, logoUrl: stream.channelLogoUrl}} className="size-12 shrink-0"/>
@@ -75,8 +77,20 @@ function StreamCard({stream, profiles, now}: { stream: ActiveStream, profiles: P
                 <Badge>{quality}</Badge>
                 {/* Transcoding is what costs CPU */}
                 <Badge accent={stream.transcoding}>{stream.transcoding ? 'Transcoding' : 'Direct'}</Badge>
-                {stream.sourceVideoCodec && <Badge>{codecName(stream.sourceVideoCodec)}</Badge>}
-                {stream.sourceInterlaced && <Badge>Interlaced</Badge>}
+                {hasVideo && <>
+                    <ChangeBadge source={stream.sourceVideoCodec && codecName(stream.sourceVideoCodec)}
+                                 output={stream.outputVideoCodec && codecName(stream.outputVideoCodec)}/>
+                    <ChangeBadge source={formatSize(stream.sourceWidth, stream.sourceHeight)}
+                                 output={formatSize(stream.outputWidth, stream.outputHeight)}/>
+                    <ChangeBadge source={formatFrameRate(stream.sourceFrameRate)}
+                                 output={formatFrameRate(stream.outputFrameRate)} unit=" fps"/>
+                    {stream.sourceInterlaced && <Badge>Interlaced</Badge>}
+                </>}
+                {stream.averageBitrateKbps !== null && <Badge>
+                    <span title="What the viewer downloads on average since the stream started, video and sound together">
+                        {formatBitrate(stream.averageBitrateKbps)}
+                    </span>
+                </Badge>}
                 {/* The stream's segments are kept in memory rather than on disk */}
                 <Badge>
                     <span title={`${stream.memory.files} ${stream.memory.files === 1 ? 'file' : 'files'}: segments, init files and playlists`}>
@@ -91,6 +105,26 @@ function StreamCard({stream, profiles, now}: { stream: ActiveStream, profiles: P
                     disabled={stop.pending} onClick={() => stop.run()}>Stop</Button>
         </div>
     </div>;
+}
+
+/**
+ * Something about the stream's video, as the viewer gets it. If transcoding changed it, the channel's comes first,
+ * such as 1920×1080 → 1280×720.
+ */
+function ChangeBadge({source, output, unit = ''}: { source: string | null, output: string | null, unit?: string }) {
+    if (source && output && source !== output) {
+        return <Badge><span title="What the channel sends → what the viewer gets">{source} → {output}{unit}</span></Badge>;
+    }
+    const value = output ?? source;
+    return value && <Badge>{value}{unit}</Badge>;
+}
+
+function formatSize(width: number | null, height: number | null): string | null {
+    return width && height ? `${width}×${height}` : null;
+}
+
+function formatFrameRate(frameRate: number | null): string | null {
+    return frameRate ? frameRate.toLocaleString(undefined, {maximumFractionDigits: 2}) : null;
 }
 
 function PlaylistSummary({playlist, now}: { playlist: Playlist, now: number }) {

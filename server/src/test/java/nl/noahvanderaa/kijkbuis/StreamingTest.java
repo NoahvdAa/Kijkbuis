@@ -517,18 +517,49 @@ class StreamingTest {
     void adminsSeeHowMuchMemoryStreamsTake() throws Exception {
         JsonObject stream = startStream(viewer, "Live", null, null);
 
-        JsonObject listed = null;
-        for (JsonElement element : json(server.get("/api/streams", admin)).getAsJsonArray()) {
-            if (element.getAsJsonObject().get("id").equals(stream.get("id"))) {
-                listed = element.getAsJsonObject();
-            }
-        }
-        assertNotNull(listed);
-        JsonObject memory = listed.getAsJsonObject("memory");
+        JsonObject memory = listedForAdmin(stream).getAsJsonObject("memory");
         // At least the playlist, the init file and a segment
         assertTrue(memory.get("files").getAsInt() >= 3, memory.toString());
         assertTrue(memory.get("bytes").getAsLong() > 0, memory.toString());
         stopStream(viewer, stream);
+    }
+
+    @Test
+    void adminsSeeWhatTheViewerGets() throws Exception {
+        // Passed through, so it's what the channel sends
+        JsonObject passthrough = listedForAdmin(startStream(viewer, "Live", null, null));
+        assertEquals("h264", passthrough.get("outputVideoCodec").getAsString());
+        assertEquals(320, passthrough.get("outputWidth").getAsInt());
+        assertEquals(240, passthrough.get("outputHeight").getAsInt());
+        assertEquals(25, passthrough.get("sourceFrameRate").getAsDouble());
+        assertEquals(25, passthrough.get("outputFrameRate").getAsDouble());
+        assertTrue(passthrough.get("averageBitrateKbps").getAsInt() > 0, passthrough.toString());
+        stopStream(viewer, passthrough);
+
+        // Interlaced 720x576 shown as 16:9, deinterlaced to a frame per field and scaled down
+        JsonObject transcoded = listedForAdmin(startStream(transcoder, "Anamorphic", "low", null));
+        assertEquals("h264", transcoded.get("outputVideoCodec").getAsString());
+        assertEquals(1024, transcoded.get("sourceWidth").getAsInt());
+        assertEquals(320, transcoded.get("outputWidth").getAsInt());
+        assertEquals(180, transcoded.get("outputHeight").getAsInt());
+        assertEquals(25, transcoded.get("sourceFrameRate").getAsDouble());
+        assertEquals(50, transcoded.get("outputFrameRate").getAsDouble());
+        assertTrue(transcoded.get("averageBitrateKbps").getAsInt() > 0, transcoded.toString());
+        stopStream(transcoder, transcoded);
+
+        // Only the sound, which is all there is to download
+        JsonObject audioOnly = listedForAdmin(startStream(viewer, "Live", "audio", null));
+        assertTrue(audioOnly.get("outputVideoCodec").isJsonNull(), audioOnly.toString());
+        int audioKbps = audioOnly.get("averageBitrateKbps").getAsInt();
+        assertTrue(audioKbps > 64 && audioKbps < 256, audioOnly.toString());
+        stopStream(viewer, audioOnly);
+
+        // With a playlist per audio track, it's the video and the track that plays by default
+        JsonObject twoAudio = listedForAdmin(startStream(viewer, "Two audio tracks", null, null));
+        assertEquals(2, twoAudio.getAsJsonArray("audioTracks").size());
+        assertEquals(320, twoAudio.get("outputWidth").getAsInt());
+        assertTrue(twoAudio.get("averageBitrateKbps").getAsInt() > audioKbps, twoAudio.toString());
+        stopStream(viewer, twoAudio);
     }
 
     @Test
@@ -624,6 +655,19 @@ class StreamingTest {
             assertTrue(playlist.contains("#EXT-X-PROGRAM-DATE-TIME:"), "Players line the playlists up by time: " + playlist);
         }
         assertEquals(404, server.get(streamPath + "stream_2.m3u8", viewer).statusCode(), "There's no playlist for video");
+    }
+
+    /**
+     * @return the stream as it's listed for admins
+     */
+    @NotNull
+    private static JsonObject listedForAdmin(@NotNull JsonObject stream) throws Exception {
+        for (JsonElement element : json(server.get("/api/streams", admin)).getAsJsonArray()) {
+            if (element.getAsJsonObject().get("id").equals(stream.get("id"))) {
+                return element.getAsJsonObject();
+            }
+        }
+        throw new AssertionError("The stream isn't listed: " + stream);
     }
 
     @NotNull

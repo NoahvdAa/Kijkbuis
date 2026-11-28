@@ -17,8 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class EncodingPlanTest {
 
     private static final KijkbuisConfig.TranscodeProfile LOW = new KijkbuisConfig.TranscodeProfile("low", "Low", 360, 700);
-    private static final SourceVideo H264 = new SourceVideo("h264", false, 1920, 1080);
-    private static final SourceVideo INTERLACED_H264 = new SourceVideo("h264", true, 1920, 1080);
+    private static final SourceVideo H264 = new SourceVideo("h264", false, 1920, 1080, 25);
+    private static final SourceVideo INTERLACED_H264 = new SourceVideo("h264", true, 1920, 1080, 25);
     private static final EncodingPlan COPY = new EncodingPlan(false, null, false, false);
     private static final EncodingPlan TRANSCODE_SOURCE = new EncodingPlan(true, null, false, false);
     private static final EncodingPlan DEINTERLACE_SOURCE = new EncodingPlan(true, null, true, false);
@@ -28,8 +28,8 @@ class EncodingPlanTest {
     @Test
     void picksPassthroughWhenTheBrowserCanPlayTheCodec() {
         assertEquals(COPY, EncodingPlan.decide(null, false, video(H264), Set.of("h264"), false, 0));
-        assertEquals(new EncodingPlan(false, null, false, true), EncodingPlan.decide(null, false, video(new SourceVideo("hevc", false, 1920, 1080)), Set.of("h264", "hevc"), false, 0));
-        assertEquals(COPY, EncodingPlan.decide(null, false, video(new SourceVideo("av1", false, 1920, 1080)), Set.of("av1"), false, 0));
+        assertEquals(new EncodingPlan(false, null, false, true), EncodingPlan.decide(null, false, video(new SourceVideo("hevc", false, 1920, 1080, 25)), Set.of("h264", "hevc"), false, 0));
+        assertEquals(COPY, EncodingPlan.decide(null, false, video(new SourceVideo("av1", false, 1920, 1080, 25)), Set.of("av1"), false, 0));
     }
 
     @Test
@@ -40,17 +40,17 @@ class EncodingPlanTest {
 
     @Test
     void transcodesCodecsTheBrowserCannotPlay() {
-        assertEquals(TRANSCODE_SOURCE, EncodingPlan.decide(null, false, video(new SourceVideo("hevc", false, 1920, 1080)), Set.of("h264"), true, 0));
-        assertEquals(TRANSCODE_SOURCE, EncodingPlan.decide(null, false, video(new SourceVideo("mpeg2video", false, 720, 576)), Set.of("h264", "mpeg2video"), true, 0), "Browsers can't decode MPEG-2 from fMP4");
-        assertNull(EncodingPlan.decide(null, false, video(new SourceVideo("hevc", false, 1920, 1080)), Set.of("h264"), false, 0), "Users without the transcode privilege can't watch it");
+        assertEquals(TRANSCODE_SOURCE, EncodingPlan.decide(null, false, video(new SourceVideo("hevc", false, 1920, 1080, 25)), Set.of("h264"), true, 0));
+        assertEquals(TRANSCODE_SOURCE, EncodingPlan.decide(null, false, video(new SourceVideo("mpeg2video", false, 720, 576, 25)), Set.of("h264", "mpeg2video"), true, 0), "Browsers can't decode MPEG-2 from fMP4");
+        assertNull(EncodingPlan.decide(null, false, video(new SourceVideo("hevc", false, 1920, 1080, 25)), Set.of("h264"), false, 0), "Users without the transcode privilege can't watch it");
     }
 
     @Test
     void deinterlacesInterlacedVideoForUsersWhoMayTranscode() {
         assertEquals(DEINTERLACE_SOURCE, EncodingPlan.decide(null, false, video(INTERLACED_H264), Set.of("h264"), true, 0));
-        assertEquals(DEINTERLACE_SOURCE, EncodingPlan.decide(null, false, video(new SourceVideo("mpeg2video", true, 720, 576)), Set.of("h264"), true, 0));
+        assertEquals(DEINTERLACE_SOURCE, EncodingPlan.decide(null, false, video(new SourceVideo("mpeg2video", true, 720, 576, 25)), Set.of("h264"), true, 0));
         assertEquals(COPY, EncodingPlan.decide(null, false, video(INTERLACED_H264), Set.of("h264"), false, 0), "Browsers can still play it, just not nicely");
-        assertNull(EncodingPlan.decide(null, false, video(new SourceVideo("mpeg2video", true, 720, 576)), Set.of("h264"), false, 0));
+        assertNull(EncodingPlan.decide(null, false, video(new SourceVideo("mpeg2video", true, 720, 576, 25)), Set.of("h264"), false, 0));
     }
 
     @Test
@@ -61,12 +61,12 @@ class EncodingPlanTest {
 
     @Test
     void neverTranscodesChannelsOverTheSizeLimit() {
-        Source uhd = video(new SourceVideo("hevc", false, 3840, 2160));
+        Source uhd = video(new SourceVideo("hevc", false, 3840, 2160, 25));
         assertEquals(new EncodingPlan(false, null, false, true), EncodingPlan.decide(LOW, false, uhd, Set.of("h264", "hevc"), true, 1080),
                 "It plays at its own quality, whatever the user picked");
         assertNull(EncodingPlan.decide(null, false, uhd, Set.of("h264"), true, 1080), "Browsers that can't play it would need it transcoded");
         assertNull(EncodingPlan.decide(LOW, false, uhd, Set.of("h264"), true, 1080));
-        assertEquals(COPY, EncodingPlan.decide(null, false, video(new SourceVideo("h264", true, 3840, 2160)), Set.of("h264"), true, 1080),
+        assertEquals(COPY, EncodingPlan.decide(null, false, video(new SourceVideo("h264", true, 3840, 2160, 25)), Set.of("h264"), true, 1080),
                 "It's not deinterlaced either");
 
         assertEquals(new EncodingPlan(true, LOW, false, false), EncodingPlan.decide(LOW, false, video(H264), Set.of("h264"), true, 1080),
@@ -79,33 +79,43 @@ class EncodingPlanTest {
 
     @Test
     void measuresChannelsByTheSizeTheyAreShownAt() {
-        assertTrue(new SourceVideo("h264", false, 1920, 1080).fitsIn(1080));
-        assertTrue(new SourceVideo("h264", false, 1920, 800).fitsIn(1080));
-        assertTrue(new SourceVideo("h264", false, 1024, 576).fitsIn(576), "720x576 shown as 16:9");
-        assertFalse(new SourceVideo("h264", false, 1920, 1080).fitsIn(720));
-        assertFalse(new SourceVideo("h264", false, 2560, 1080).fitsIn(1080), "Ultrawide is too wide, if not too tall");
-        assertTrue(new SourceVideo("h264", false, 1080, 1920).fitsIn(1080), "Portrait takes as much to transcode as landscape");
-        assertTrue(new SourceVideo("h264", false, 1080, 1080).fitsIn(1080));
-        assertFalse(new SourceVideo("hevc", false, 2160, 3840).fitsIn(1080), "Portrait 4K");
-        assertFalse(new SourceVideo("h264", false, 1080, 2560).fitsIn(1080), "Too tall, if not too wide");
-        assertTrue(new SourceVideo("h264", false, 0, 0).fitsIn(1080), "There's no telling without a size");
-        assertTrue(new SourceVideo("hevc", false, 7680, 4320).fitsIn(0));
+        assertTrue(new SourceVideo("h264", false, 1920, 1080, 25).fitsIn(1080));
+        assertTrue(new SourceVideo("h264", false, 1920, 800, 25).fitsIn(1080));
+        assertTrue(new SourceVideo("h264", false, 1024, 576, 25).fitsIn(576), "720x576 shown as 16:9");
+        assertFalse(new SourceVideo("h264", false, 1920, 1080, 25).fitsIn(720));
+        assertFalse(new SourceVideo("h264", false, 2560, 1080, 25).fitsIn(1080), "Ultrawide is too wide, if not too tall");
+        assertTrue(new SourceVideo("h264", false, 1080, 1920, 25).fitsIn(1080), "Portrait takes as much to transcode as landscape");
+        assertTrue(new SourceVideo("h264", false, 1080, 1080, 25).fitsIn(1080));
+        assertFalse(new SourceVideo("hevc", false, 2160, 3840, 25).fitsIn(1080), "Portrait 4K");
+        assertFalse(new SourceVideo("h264", false, 1080, 2560, 25).fitsIn(1080), "Too tall, if not too wide");
+        assertTrue(new SourceVideo("h264", false, 0, 0, 25).fitsIn(1080), "There's no telling without a size");
+        assertTrue(new SourceVideo("hevc", false, 7680, 4320, 25).fitsIn(0));
     }
 
     @Test
     void parsesFfmpegLog() {
         assertEquals(INTERLACED_H264, SourceVideo.parse("  Stream #0:0[0x100]: Video: h264 (High) ([27][0][0][0] / 0x001B), yuv420p(tv, bt709, top first), 1920x1080 [SAR 1:1 DAR 16:9], 25 fps, 25 tbr, 90k tbn"));
-        assertEquals(new SourceVideo("mpeg2video", true, 1024, 576), SourceVideo.parse("  Stream #0:0[0x100]: Video: mpeg2video (Main) ([2][0][0][0] / 0x0002), yuv420p(tv, bottom first), 720x576 [SAR 64:45 DAR 16:9], 25 fps, 25 tbr, 90k tbn"),
+        assertEquals(new SourceVideo("mpeg2video", true, 1024, 576, 25), SourceVideo.parse("  Stream #0:0[0x100]: Video: mpeg2video (Main) ([2][0][0][0] / 0x0002), yuv420p(tv, bottom first), 720x576 [SAR 64:45 DAR 16:9], 25 fps, 25 tbr, 90k tbn"),
                 "720x576 with wide pixels is shown at 1024x576");
         assertEquals(INTERLACED_H264, SourceVideo.parse("  Stream #0:1: Video: h264 (High), yuv420p(top coded first (swapped)), 1920x1080, 25 fps"));
-        assertEquals(new SourceVideo("h264", false, 1280, 720), SourceVideo.parse("  Stream #0:0[0x100]: Video: h264 (High) ([27][0][0][0] / 0x001B), yuv420p(tv, bt709, progressive), 1280x720 [SAR 1:1 DAR 16:9], 50 fps, 50 tbr, 90k tbn"));
-        assertEquals(new SourceVideo("h264", false, 1920, 1080), SourceVideo.parse("  Stream #0:0: Video: h264 (High), yuv420p(progressive), 1440x1080 [SAR 4:3 DAR 16:9], 25 fps"), "HDV");
-        assertEquals(new SourceVideo("h264", false, 1920, 800), SourceVideo.parse("  Stream #0:0: Video: h264 (High), yuv420p(progressive), 1920x800 [SAR 1:1 DAR 12:5], 25 fps"));
-        assertEquals(new SourceVideo("h264", false, 1080, 1920), SourceVideo.parse("  Stream #0:0: Video: h264 (High), yuv420p(progressive), 1080x1920, 25 fps"), "Without a SAR, pixels are square");
-        assertEquals(new SourceVideo("h264", false, 720, 576), SourceVideo.parse("  Stream #0:0: Video: h264 (High), yuv420p, 720x576 [SAR 0:1 DAR 0:1], 25 fps"), "An unknown SAR counts as square");
-        assertEquals(new SourceVideo("hevc", false, 3840, 2160), SourceVideo.parse("  Stream #0:0[0x100]: Video: hevc (Main 10), yuv420p10le(tv), 3840x2160, 50 fps"), "Unknown field order counts as progressive");
-        assertEquals(new SourceVideo("h264", false, 0, 0), SourceVideo.parse("  Stream #0:0[0x100]: Video: h264 ([27][0][0][0] / 0x001B), none"), "The codec tag isn't a size");
+        assertEquals(new SourceVideo("h264", false, 1280, 720, 50), SourceVideo.parse("  Stream #0:0[0x100]: Video: h264 (High) ([27][0][0][0] / 0x001B), yuv420p(tv, bt709, progressive), 1280x720 [SAR 1:1 DAR 16:9], 50 fps, 50 tbr, 90k tbn"));
+        assertEquals(new SourceVideo("h264", false, 1920, 1080, 25), SourceVideo.parse("  Stream #0:0: Video: h264 (High), yuv420p(progressive), 1440x1080 [SAR 4:3 DAR 16:9], 25 fps"), "HDV");
+        assertEquals(new SourceVideo("h264", false, 1920, 800, 25), SourceVideo.parse("  Stream #0:0: Video: h264 (High), yuv420p(progressive), 1920x800 [SAR 1:1 DAR 12:5], 25 fps"));
+        assertEquals(new SourceVideo("h264", false, 1080, 1920, 25), SourceVideo.parse("  Stream #0:0: Video: h264 (High), yuv420p(progressive), 1080x1920, 25 fps"), "Without a SAR, pixels are square");
+        assertEquals(new SourceVideo("h264", false, 720, 576, 25), SourceVideo.parse("  Stream #0:0: Video: h264 (High), yuv420p, 720x576 [SAR 0:1 DAR 0:1], 25 fps"), "An unknown SAR counts as square");
+        assertEquals(new SourceVideo("hevc", false, 3840, 2160, 50), SourceVideo.parse("  Stream #0:0[0x100]: Video: hevc (Main 10), yuv420p10le(tv), 3840x2160, 50 fps"), "Unknown field order counts as progressive");
+        assertEquals(new SourceVideo("h264", false, 0, 0, 0), SourceVideo.parse("  Stream #0:0[0x100]: Video: h264 ([27][0][0][0] / 0x001B), none"), "The codec tag isn't a size");
         assertNull(SourceVideo.parse("  Stream #0:1[0x101](dut): Audio: ac3 ([129][0][0][0] / 0x0081), 48000 Hz, stereo, fltp, 192 kb/s"));
+    }
+
+    @Test
+    void parsesFrameRates() {
+        assertEquals(29.97, SourceVideo.parse("  Stream #0:0: Video: h264 (Main), yuv420p(progressive), 1280x720, 29.97 fps, 59.94 tbr, 90k tbn").frameRate());
+        assertEquals(1000, SourceVideo.parse("  Stream #0:0: Video: h264, yuv420p, 320x240, 1k fps, 1k tbn").frameRate());
+        assertEquals(0, SourceVideo.parse("  Stream #0:0[0x100]: Video: h264 (High), yuv420p, 1920x1080, 25 tbr, 90k tbn").frameRate(),
+                "Without fps, the frame rate is unknown");
+        // What ffmpeg lists of its output after transcoding with double-rate deinterlacing
+        assertEquals(new SourceVideo("h264", false, 1280, 720, 50), SourceVideo.parse("  Stream #0:0: Video: h264, yuv420p(tv, progressive), 1280x720 [SAR 1:1 DAR 16:9], q=2-31, 3000 kb/s, 50 fps, 12800 tbn"));
     }
 
     @Test
@@ -133,9 +143,9 @@ class EncodingPlanTest {
         assertEquals(EncodingPlan.audioOnly(List.of()), EncodingPlan.decide(null, true, null, Set.of("h264"), false, 0),
                 "The stream is restarted once ffmpeg reports what the channel has, if needed");
         assertEquals(EncodingPlan.audioOnly(List.of()),
-                EncodingPlan.decide(null, true, video(new SourceVideo("mpeg2video", true, 720, 576)), Set.of("h264"), false, 0),
+                EncodingPlan.decide(null, true, video(new SourceVideo("mpeg2video", true, 720, 576, 25)), Set.of("h264"), false, 0),
                 "Video the browser can't play doesn't matter if it's left out");
-        assertEquals(EncodingPlan.audioOnly(List.of()), EncodingPlan.decide(null, true, video(new SourceVideo("hevc", false, 3840, 2160)), Set.of("h264"), true, 1080),
+        assertEquals(EncodingPlan.audioOnly(List.of()), EncodingPlan.decide(null, true, video(new SourceVideo("hevc", false, 3840, 2160, 25)), Set.of("h264"), true, 1080),
                 "Neither does its size");
     }
 
@@ -144,8 +154,8 @@ class EncodingPlanTest {
         assertEquals(COPY, EncodingPlan.decide(null, true, new Source(H264, List.of()), Set.of("h264"), false, 0));
         assertEquals(COPY, EncodingPlan.decide(null, true, new Source(H264, List.of(new SourceAudio(0, "none", null, false))), Set.of("h264"), false, 0),
                 "Sound ffmpeg can't decode is no sound");
-        assertEquals(TRANSCODE_SOURCE, EncodingPlan.decide(null, true, new Source(new SourceVideo("mpeg2video", false, 720, 576), List.of()), Set.of("h264"), true, 0));
-        assertNull(EncodingPlan.decide(null, true, new Source(new SourceVideo("mpeg2video", false, 720, 576), List.of()), Set.of("h264"), false, 0));
+        assertEquals(TRANSCODE_SOURCE, EncodingPlan.decide(null, true, new Source(new SourceVideo("mpeg2video", false, 720, 576, 25), List.of()), Set.of("h264"), true, 0));
+        assertNull(EncodingPlan.decide(null, true, new Source(new SourceVideo("mpeg2video", false, 720, 576, 25), List.of()), Set.of("h264"), false, 0));
     }
 
     @Test

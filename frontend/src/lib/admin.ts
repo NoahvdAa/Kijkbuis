@@ -18,6 +18,18 @@ export function formatBytes(bytes: number): string {
     return `${value.toLocaleString(undefined, {maximumFractionDigits: digits, minimumFractionDigits: digits})} ${units[unit]}`;
 }
 
+/**
+ * @return a bitrate for people, such as 850 kbps or 4.2 Mbps
+ */
+export function formatBitrate(kbps: number): string {
+    if (kbps < 1000) {
+        return `${Math.round(kbps)} kbps`;
+    }
+    const mbps = kbps / 1000;
+    const digits = mbps < 10 ? 1 : 0;
+    return `${mbps.toLocaleString(undefined, {maximumFractionDigits: digits, minimumFractionDigits: digits})} Mbps`;
+}
+
 type Action<A extends unknown[]> = {
     /** Runs the action, and reloads the page's data if it worked. Resolves to whether it worked. */
     run: (...args: A) => Promise<boolean>

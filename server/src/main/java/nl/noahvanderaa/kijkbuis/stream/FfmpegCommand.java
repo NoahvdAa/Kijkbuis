@@ -47,6 +47,19 @@ final class FfmpegCommand {
     }
 
     /**
+     * @return the playlists with the segments a viewer downloads, unless they switch audio tracks. With a playlist per
+     * audio track, that's the video's, if any, and the first track's, which plays by default. Otherwise everything is
+     * in the one playlist.
+     */
+    @NotNull
+    static List<String> playedPlaylists(@NotNull EncodingPlan plan) {
+        if (plan.audioTracks().isEmpty()) {
+            return List.of(Stream.PLAYLIST);
+        }
+        return plan.audioOnly() ? List.of(renditionPlaylist(0)) : List.of(renditionPlaylist(0), renditionPlaylist(1));
+    }
+
+    /**
      * @param ffmpegPath            the ffmpeg binary
      * @param preset                the libx264 preset to transcode with
      * @param deinterlaceDoubleRate whether deinterlacing turns every field into a frame, rather than every frame
