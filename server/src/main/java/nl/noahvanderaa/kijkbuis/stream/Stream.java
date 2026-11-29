@@ -73,6 +73,7 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
      */
     private volatile SourceVideo outputVideo = null;
     private final BitrateMeter bitrate;
+    private final SpeedMeter speed = new SpeedMeter();
     private final CompletableFuture<Void> ready = new CompletableFuture<>();
     private final Deque<String> log = new ArrayDeque<>();
     private volatile long lastRequestedAt = System.currentTimeMillis();
@@ -115,11 +116,10 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
             // ffmpeg doesn't tie the audio tracks' playlists together in a way that works without video
             this.files.put(PLAYLIST, AudioOnlyPlaylist.build(this.plan.audioTracks()));
         }
-        this.process = new ProcessBuilder(command)
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .start();
+        this.process = new ProcessBuilder(command).start();
         this.process.getOutputStream().close();
         this.logReader = Thread.ofVirtual().name("ffmpeg-" + this.id).start(this::readLog);
+        Thread.ofVirtual().name("ffmpeg-progress-" + this.id).start(this::readProgress);
         this.process.onExit().thenRun(this::exited);
     }
 
@@ -380,6 +380,8 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
         obj.addProperty("outputFrameRate", output != null && output.frameRate() > 0 ? output.frameRate() : null);
         // What the viewer downloads on average, video and sound together
         obj.addProperty("averageBitrateKbps", this.bitrate.averageKbps());
+        // How fast ffmpeg works through the channel lately, compared to real time. Below 1 it's falling behind.
+        obj.addProperty("ffmpegSpeed", this.speed.current(System.nanoTime()));
         // Whether the channel is over the size limit for transcoding, so it only plays at its own quality
         obj.addProperty("tooLargeToTranscode", video != null && !video.fitsIn(this.maxSourceHeight));
         // Channels with both video and sound can play audio only
@@ -417,6 +419,21 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
                     }
                     this.log.addLast(line);
                 }
+            }
+        } catch (IOException ignored) {
+            // ffmpeg is gone
+        }
+    }
+
+    /**
+     * Reads the progress ffmpeg reports on stdout. It has to be read for as long as ffmpeg runs, or ffmpeg gets stuck
+     * once the pipe is full.
+     */
+    private void readProgress() {
+        try (BufferedReader reader = this.process.inputReader()) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                this.speed.read(line, System.nanoTime());
             }
         } catch (IOException ignored) {
             // ffmpeg is gone

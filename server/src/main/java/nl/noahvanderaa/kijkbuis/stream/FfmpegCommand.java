@@ -70,8 +70,10 @@ final class FfmpegCommand {
     @NotNull
     static List<String> build(@NotNull String ffmpegPath, @NotNull String preset, boolean deinterlaceDoubleRate,
                               @NotNull String streamUrl, @NotNull URI ingestUri, @NotNull EncodingPlan plan) {
-        // Info level logs the input's codecs, which is how the stream finds out what the channel uses
-        List<String> command = new ArrayList<>(List.of(ffmpegPath, "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info"));
+        // Info level logs the input's codecs, which is how the stream finds out what the channel uses. The progress
+        // goes to stdout every second rather than to the log, where it would push out what went wrong.
+        List<String> command = new ArrayList<>(List.of(ffmpegPath, "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info",
+                "-progress", "pipe:1", "-stats_period", "1"));
         if (streamUrl.startsWith("http://") || streamUrl.startsWith("https://")) {
             // Recover from dropped connections to the upstream
             command.addAll(List.of("-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"));

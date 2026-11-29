@@ -534,6 +534,8 @@ class StreamingTest {
         assertEquals(25, passthrough.get("sourceFrameRate").getAsDouble());
         assertEquals(25, passthrough.get("outputFrameRate").getAsDouble());
         assertTrue(passthrough.get("averageBitrateKbps").getAsInt() > 0, passthrough.toString());
+        // Only known once ffmpeg has reported its progress for half a minute, which is longer than the sample lasts
+        assertTrue(passthrough.has("ffmpegSpeed"), passthrough.toString());
         stopStream(viewer, passthrough);
 
         // Interlaced 720x576 shown as 16:9, deinterlaced to a frame per field and scaled down

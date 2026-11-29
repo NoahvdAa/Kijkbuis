@@ -80,7 +80,7 @@ const response = await fetch('/api/streams', {
 });
 const stream = await response.json();
 // { id, channelId, playlistUrl, quality, transcoding, sourceVideoCodec, sourceInterlaced, sourceWidth, sourceHeight,
-//   sourceFrameRate, outputVideoCodec, outputWidth, outputHeight, outputFrameRate, averageBitrateKbps,
+//   sourceFrameRate, outputVideoCodec, outputWidth, outputHeight, outputFrameRate, averageBitrateKbps, ffmpegSpeed,
 //   tooLargeToTranscode, sourceHasAudio, audioBitrateKbps, audioTracks }
 ```
 
@@ -326,6 +326,9 @@ Admins also see `streamUrl` and `epgChannelOverride` on channels.
 - The `source*` fields describe what the channel sends, and the `output*` fields the video the viewer gets, which only
   differs when it's transcoded. The `output*` fields are `null` without video. `averageBitrateKbps` is what the viewer
   downloads on average since the stream started, video and sound together (`null` until the first segment).
+- `ffmpegSpeed` is how fast ffmpeg got through the channel over the last minute, compared to real time (`null` for
+  the first half minute). It's about 1 while ffmpeg keeps up, and lower when it falls behind, such as when transcoding
+  needs more CPU than there is.
 - Admins can stop anyone's stream with `DELETE /api/streams/<id>`. The viewer's player then gets `410 Gone` for its
   files (for 10 minutes), and should show the error instead of starting a new stream like it would after a `404`.
 

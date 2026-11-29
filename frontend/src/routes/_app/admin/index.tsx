@@ -12,6 +12,11 @@ import {Button, smallButtonClassName} from '#/components/Button';
 import {ChannelLogo} from '#/components/ChannelLogo';
 import {PluginSections} from '#/components/PluginSections';
 
+/**
+ * Below this, ffmpeg isn't keeping up with the channel
+ */
+const SLOW_SPEED = 0.95;
+
 export const Route = createFileRoute('/_app/admin/')({
     loader: async () => {
         const [streams, playlists, sections] = await Promise.all([
@@ -89,6 +94,12 @@ function StreamCard({stream, profiles, now}: { stream: ActiveStream, profiles: P
                 {stream.averageBitrateKbps !== null && <Badge>
                     <span title="What the viewer downloads on average since the stream started, video and sound together">
                         {formatBitrate(stream.averageBitrateKbps)}
+                    </span>
+                </Badge>}
+                {/* A live channel can't go faster than it's sent, so it's only worth a look when it's slower */}
+                {stream.ffmpegSpeed !== null && <Badge accent={stream.ffmpegSpeed < SLOW_SPEED}>
+                    <span title="How fast ffmpeg got through the channel over the last minute, compared to real time. Below 1× it's falling behind, such as when transcoding needs more CPU than there is, or the channel sends too slowly.">
+                        {stream.ffmpegSpeed.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}× speed
                     </span>
                 </Badge>}
                 {/* The stream's segments are kept in memory rather than on disk */}

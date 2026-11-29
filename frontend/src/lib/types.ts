@@ -143,6 +143,11 @@ export type ActiveStream = {
     outputFrameRate: number | null
     /** What the viewer downloads on average since the stream started, video and sound together */
     averageBitrateKbps: number | null
+    /**
+     * How fast ffmpeg worked through the channel over the last minute, compared to real time. About 1 while it keeps
+     * up, lower when it falls behind. Null for the first half minute.
+     */
+    ffmpegSpeed: number | null
     startedAt: string
     user: { id: string, username: string, displayName: string }
     /** What the stream keeps in memory: its segments, init files and playlists */
