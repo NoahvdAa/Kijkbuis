@@ -63,6 +63,7 @@ export function PlayerStats({video, container, debug, channel, stream, status, o
     const [, setTick] = useState(0);
     const [fps, setFps] = useState<number | null>(null);
     const lastFrames = useRef<{ frames: number, at: number } | null>(null);
+    const bufferHistory = useBufferHistory(video);
     useEffect(() => {
         const interval = window.setInterval(() => {
             const element = video.current;
@@ -101,7 +102,7 @@ export function PlayerStats({video, container, debug, channel, stream, status, o
         </div>
 
         <table
-            className="m-3 mt-2 border-separate border-spacing-x-4 [&_th]:pr-0 [&_th]:text-left [&_th]:font-normal [&_th]:whitespace-nowrap [&_th]:text-muted">
+            className="m-3 mt-2 border-separate border-spacing-x-4 [&_th]:pr-0 [&_th]:text-left [&_th]:align-top [&_th]:font-normal [&_th]:whitespace-nowrap [&_th]:text-muted">
             <tbody>
             <Row label="Channel">{channel ? channel.name : '…'}</Row>
             <Row label="Status">{status}</Row>
@@ -131,7 +132,7 @@ export function PlayerStats({video, container, debug, channel, stream, status, o
                     {fps !== null ? `${fps.toFixed(1)} fps` : '…'}
                     {quality && ` · ${quality.droppedVideoFrames} of ${quality.totalVideoFrames} dropped`}
                 </Row>
-                <Row label="Buffer">{formatSeconds(bufferAhead(element))} ahead</Row>
+                <Row label="Buffer"><BufferGraph samples={bufferHistory.current} current={bufferAhead(element)}/></Row>
             </>}
             {hls && <>
                 <Row label="Latency">
@@ -158,6 +159,110 @@ export function PlayerStats({video, container, debug, channel, stream, status, o
             </Row>
             </tbody>
         </table>
+    </div>;
+}
+
+type BufferSample = {
+    /** When it was measured, by performance.now() */
+    at: number
+    /** How many seconds were buffered past what was playing */
+    seconds: number
+};
+
+/** How far back the buffer graph goes */
+const BUFFER_HISTORY_MS = 60_000;
+/** How often the buffer is measured, often enough to show every segment coming in */
+const BUFFER_SAMPLE_MS = 250;
+/** The tops the buffer graph's scale rounds up to, in seconds */
+const BUFFER_SCALE_STEPS = [2, 4, 6, 8, 10, 15, 20, 30, 45, 60, 90, 120];
+const GRAPH_WIDTH = 160;
+const GRAPH_HEIGHT = 30;
+
+/**
+ * Measures how much is buffered ahead, for the last minute. It starts when the stats open, and keeps going across
+ * channel switches, which show up as the buffer running dry while the next channel tunes in.
+ *
+ * @return the measurements, oldest first, which are added to while the stats are shown
+ */
+function useBufferHistory(video: RefObject<HTMLVideoElement | null>): RefObject<BufferSample[]> {
+    const history = useRef<BufferSample[]>([]);
+
+    useEffect(() => {
+        const interval = window.setInterval(() => {
+            const element = video.current;
+            if (!element) {
+                return;
+            }
+            const now = performance.now();
+            history.current.push({at: now, seconds: bufferAhead(element)});
+            while (history.current.length > 0 && history.current[0].at < now - BUFFER_HISTORY_MS) {
+                history.current.shift();
+            }
+        }, BUFFER_SAMPLE_MS);
+        return () => window.clearInterval(interval);
+    }, [video]);
+
+    return history;
+}
+
+/**
+ * How much was buffered ahead over the last minute, like YouTube's buffer health graph. A live stream saws up by a
+ * segment whenever one comes in and down as it plays; where it hits the bottom, playback stalled. Hovering it shows
+ * what it was at a moment.
+ */
+function BufferGraph({samples, current}: { samples: BufferSample[], current: number }) {
+    // Where the pointer is along the graph, in the graph's units, so the crosshair stays put as the graph moves
+    const [pointerX, setPointerX] = useState<number | null>(null);
+    const now = performance.now();
+    const top = BUFFER_SCALE_STEPS.find((step) => samples.every((sample) => sample.seconds <= step))
+        ?? Math.ceil(Math.max(...samples.map((sample) => sample.seconds)));
+    const x = (at: number) => GRAPH_WIDTH - (now - at) / BUFFER_HISTORY_MS * GRAPH_WIDTH;
+    // A pixel inside the top and bottom, so the line isn't cut in half there
+    const y = (seconds: number) => GRAPH_HEIGHT - 1 - Math.min(seconds, top) / top * (GRAPH_HEIGHT - 2);
+
+    const line = samples.map((sample, i) => `${i === 0 ? 'M' : 'L'}${x(sample.at).toFixed(1)},${y(sample.seconds).toFixed(1)}`).join('');
+    const area = samples.length > 1
+        ? `${line}L${x(samples[samples.length - 1].at).toFixed(1)},${GRAPH_HEIGHT}L${x(samples[0].at).toFixed(1)},${GRAPH_HEIGHT}Z`
+        : '';
+    const hovered = pointerX === null || samples.length === 0 ? null : samples.reduce((closest, sample) =>
+        Math.abs(x(sample.at) - pointerX) < Math.abs(x(closest.at) - pointerX) ? sample : closest);
+
+    return <div>
+        <span>
+            {formatSeconds(hovered ? hovered.seconds : current)} ahead
+            {hovered && <span className="text-muted"> · {Math.round((now - hovered.at) / 1000)} s ago</span>}
+        </span>
+        <div className="mt-1 mb-0.5 flex items-stretch gap-1.5">
+            <svg
+                viewBox={`0 0 ${GRAPH_WIDTH} ${GRAPH_HEIGHT}`}
+                className="block h-[3em] w-[16em] shrink-0 cursor-crosshair"
+                role="img"
+                aria-label={`Buffer over the last minute, up to ${top} seconds`}
+                onPointerMove={(event) => {
+                    const box = event.currentTarget.getBoundingClientRect();
+                    setPointerX((event.clientX - box.left) / box.width * GRAPH_WIDTH);
+                }}
+                onPointerLeave={() => setPointerX(null)}
+            >
+                <line x1={0} x2={GRAPH_WIDTH} y1={0.5} y2={0.5} className="stroke-line" strokeWidth={1}
+                      vectorEffect="non-scaling-stroke"/>
+                <line x1={0} x2={GRAPH_WIDTH} y1={GRAPH_HEIGHT - 0.5} y2={GRAPH_HEIGHT - 0.5} className="stroke-line"
+                      strokeWidth={1} vectorEffect="non-scaling-stroke"/>
+                <path d={area} className="fill-accent/10"/>
+                <path d={line} fill="none" className="stroke-accent" strokeWidth={2} strokeLinejoin="round"
+                      strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+                {hovered && <>
+                    <line x1={x(hovered.at)} x2={x(hovered.at)} y1={0} y2={GRAPH_HEIGHT} className="stroke-muted"
+                          strokeWidth={1} vectorEffect="non-scaling-stroke"/>
+                    <circle cx={x(hovered.at)} cy={y(hovered.seconds)} r={3.5} className="fill-accent stroke-screen"
+                            strokeWidth={2} vectorEffect="non-scaling-stroke"/>
+                </>}
+            </svg>
+            <div className="flex flex-col justify-between text-muted leading-none">
+                <span>{top} s</span>
+                <span>0</span>
+            </div>
+        </div>
     </div>;
 }
 
