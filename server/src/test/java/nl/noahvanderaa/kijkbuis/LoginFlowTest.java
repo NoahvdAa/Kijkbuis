@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.time.Instant;
 import java.util.List;
 
 import static nl.noahvanderaa.kijkbuis.TestServer.cookie;
@@ -22,7 +23,6 @@ import static nl.noahvanderaa.kijkbuis.TestServer.json;
 import static nl.noahvanderaa.kijkbuis.TestServer.location;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LoginFlowTest {
@@ -158,6 +158,19 @@ class LoginFlowTest {
         return json(response).getAsJsonObject();
     }
 
+    /**
+     * @return the user as admins see them
+     */
+    @NotNull
+    private static JsonObject listedUser(@NotNull String adminCookie, @NotNull String id) throws Exception {
+        for (JsonElement user : json(server.get("/api/users", adminCookie)).getAsJsonArray()) {
+            if (user.getAsJsonObject().get("id").getAsString().equals(id)) {
+                return user.getAsJsonObject();
+            }
+        }
+        throw new AssertionError("User " + id + " is not listed");
+    }
+
     @NotNull
     private static JsonArray array(@NotNull String... values) {
         JsonArray array = new JsonArray();
@@ -175,23 +188,32 @@ class LoginFlowTest {
         assertEquals(403, server.get("/api/users", phone).statusCode());
 
         String daveId = me(phone).get("id").getAsString();
-        JsonObject dave = null;
-        for (JsonElement user : json(server.get("/api/users", admin)).getAsJsonArray()) {
-            if (user.getAsJsonObject().get("id").getAsString().equals(daveId)) {
-                dave = user.getAsJsonObject();
-            }
-        }
-        assertNotNull(dave);
+        JsonObject dave = listedUser(admin, daveId);
         assertEquals(2, dave.get("sessionCount").getAsInt());
         assertEquals("transcoders", dave.getAsJsonArray("groups").get(0).getAsString());
         assertEquals("transcode", dave.getAsJsonArray("privileges").get(0).getAsString());
-        assertTrue(dave.has("lastLoginAt"));
+        assertTrue(dave.has("lastSeenAt"));
 
         assertEquals(403, server.send("DELETE", "/api/users/" + daveId + "/sessions", phone, null).statusCode());
         assertEquals(204, server.send("DELETE", "/api/users/" + daveId + "/sessions", admin, null).statusCode());
         assertEquals(401, server.get("/api/me", phone).statusCode());
         assertEquals(401, server.get("/api/me", laptop).statusCode());
         assertEquals(200, server.get("/api/me", admin).statusCode(), "Other users stay logged in");
+    }
+
+    @Test
+    void requestsUpdateWhenUsersWereLastSeen() throws Exception {
+        String admin = server.login("user-admin", "root", List.of("admins"));
+        String erin = server.login("user-erin", "erin", List.of());
+        Thread.sleep(10L);
+        String erinId = me(erin).get("id").getAsString();
+
+        JsonObject listed = listedUser(admin, erinId);
+        Instant seenAt = Instant.parse(listed.get("lastSeenAt").getAsString());
+        assertTrue(seenAt.isAfter(Instant.parse(listed.get("createdAt").getAsString())), "Seen after logging in, before it's saved");
+
+        server.app().userManager().flushLastSeen();
+        assertEquals(seenAt.toString(), listedUser(admin, erinId).get("lastSeenAt").getAsString(), "Still seen then once it's saved");
     }
 
 }

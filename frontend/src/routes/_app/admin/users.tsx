@@ -38,7 +38,7 @@ function UserRow({user, isMe, now}: { user: UserDetails, isMe: boolean, now: num
                 {isMe && <span className="ml-2 font-mono text-xs uppercase tracking-[0.15em] text-accent">You</span>}
             </p>
             <p className="truncate text-sm text-muted">
-                {user.username} · logged in {formatAgo(user.lastLoginAt, now)}
+                {user.username} · seen {formatAgo(user.lastSeenAt, now)}
                 {user.sessionCount > 0 ? ` · on ${user.sessionCount} ${user.sessionCount === 1 ? 'browser' : 'browsers'}` : ' · signed out'}
             </p>
         </div>

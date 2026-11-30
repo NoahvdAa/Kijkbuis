@@ -40,6 +40,7 @@ public abstract class AuthenticatedHandler implements HttpHandler {
         if (user == null) {
             throw new ApiException(StatusCodes.UNAUTHORIZED, "You are not logged in");
         }
+        this.app.userManager().markSeen(user.id());
         if (this.requiredPrivilege != null && !user.hasPrivilege(this.requiredPrivilege)) {
             throw new ApiException(StatusCodes.FORBIDDEN, "You are not allowed to do this");
         }

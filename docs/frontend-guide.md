@@ -334,8 +334,9 @@ Admins also see `streamUrl` and `epgChannelOverride` on channels.
 
 ### Users
 
-- `GET /api/users` lists everyone who ever logged in, most recent login first: `{ id, username, displayName,
-  privileges, groups, createdAt, lastLoginAt, sessionCount }`.
+- `GET /api/users` lists everyone who ever logged in, most recently seen first: `{ id, username, displayName,
+  privileges, groups, createdAt, lastSeenAt, sessionCount }`. `lastSeenAt` is when they last used Kijkbuis, which
+  includes watching a stream.
 - `DELETE /api/users/<id>/sessions` signs a user out everywhere and stops their streams, like stopping them one by one
   does. Their groups are read again
   when they log back in, so this applies group changes in the identity provider right away.

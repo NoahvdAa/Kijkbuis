@@ -167,7 +167,8 @@ export type UserDetails = {
     privileges: Privilege[]
     groups: string[]
     createdAt: string
-    lastLoginAt: string
+    /** When they last used Kijkbuis, which includes watching */
+    lastSeenAt: string
     /** How many browsers they're logged in on */
     sessionCount: number
 };

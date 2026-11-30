@@ -56,6 +56,7 @@ import nl.noahvanderaa.kijkbuis.plugin.PluginManager;
 import nl.noahvanderaa.kijkbuis.plugin.UiRegistry;
 import nl.noahvanderaa.kijkbuis.stream.StreamManager;
 import nl.noahvanderaa.kijkbuis.task.CleanupExpiredSessionsTask;
+import nl.noahvanderaa.kijkbuis.task.FlushLastSeenTask;
 import nl.noahvanderaa.kijkbuis.task.RefreshPlaylistsTask;
 import nl.noahvanderaa.kijkbuis.task.StopIdleStreamsTask;
 import nl.noahvanderaa.kijkbuis.user.UserManager;
@@ -137,6 +138,7 @@ public class KijkbuisApp {
         LOGGER.info("Scheduling repeating tasks...");
         this.scheduler = Executors.newSingleThreadScheduledExecutor();
         this.scheduler.scheduleAtFixedRate(new CleanupExpiredSessionsTask(this), 1L, 60L, TimeUnit.MINUTES);
+        this.scheduler.scheduleAtFixedRate(new FlushLastSeenTask(this), 1L, 1L, TimeUnit.MINUTES);
         this.scheduler.scheduleAtFixedRate(new RefreshPlaylistsTask(this), 0L, 1L, TimeUnit.MINUTES);
         this.scheduler.scheduleAtFixedRate(new StopIdleStreamsTask(this), 1L, 1L, TimeUnit.SECONDS);
 
@@ -227,6 +229,9 @@ public class KijkbuisApp {
             this.pluginManager.disableAll();
         }
         this.upstream.close();
+        if (this.userManager != null) {
+            new FlushLastSeenTask(this).run();
+        }
         this.database.close();
     }
 

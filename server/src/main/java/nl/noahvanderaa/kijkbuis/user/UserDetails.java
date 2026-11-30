@@ -11,10 +11,10 @@ import java.time.Instant;
  *
  * @param user         the user
  * @param createdAt    when they first logged in
- * @param lastLoginAt  when they last logged in
+ * @param lastSeenAt   when they last used Kijkbuis
  * @param sessionCount how many browsers they're logged in on
  */
-public record UserDetails(@NotNull User user, @NotNull Instant createdAt, @NotNull Instant lastLoginAt,
+public record UserDetails(@NotNull User user, @NotNull Instant createdAt, @NotNull Instant lastSeenAt,
                           int sessionCount) implements KBSerializable {
 
     @Override
@@ -23,7 +23,7 @@ public record UserDetails(@NotNull User user, @NotNull Instant createdAt, @NotNu
         JsonObject obj = this.user.serialize(user);
 
         obj.addProperty("createdAt", this.createdAt.toString());
-        obj.addProperty("lastLoginAt", this.lastLoginAt.toString());
+        obj.addProperty("lastSeenAt", this.lastSeenAt.toString());
         obj.addProperty("sessionCount", this.sessionCount);
 
         return obj;

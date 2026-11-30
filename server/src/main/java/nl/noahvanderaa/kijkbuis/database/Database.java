@@ -29,7 +29,8 @@ public class Database {
             SchemaShift migrator = SchemaShift.with(connection);
 
             migrator.registerMigrations(
-                    ScriptMigration.fromResource("migrations/2026-10-26_12-00_Init.sql")
+                    ScriptMigration.fromResource("migrations/2026-10-26_12-00_Init.sql"),
+                    ScriptMigration.fromResource("migrations/2026-11-30_09-30_LastSeen.sql")
             );
 
             if (migrator.migrateLatest()) {
