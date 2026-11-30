@@ -22,6 +22,9 @@ import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 import { Route as AppAdminPlaylistsIndexRouteImport } from './routes/_app/admin/playlists/index'
 import { Route as AppAdminPlaylistsPlaylistIdRouteImport } from './routes/_app/admin/playlists/$playlistId'
 import { Route as AppAdminPluginsIndexRouteImport } from './routes/_app/admin/plugins/index'
+import { Route as AppPluginsPluginPageRouteImport } from './routes/_app/plugins/$plugin/$page'
+import { Route as AppPluginsPluginPageIndexRouteImport } from './routes/_app/plugins/$plugin/$page/index'
+import { Route as AppPluginsPluginPageSubPageRouteImport } from './routes/_app/plugins/$plugin/$page/$subPage'
 import { Route as AppAdminPluginsPluginPageIndexRouteImport } from './routes/_app/admin/plugins/$plugin/$page/index'
 import { Route as AppAdminPluginsPluginPageSubPageRouteImport } from './routes/_app/admin/plugins/$plugin/$page/$subPage'
 
@@ -90,6 +93,23 @@ const AppAdminPluginsIndexRoute = AppAdminPluginsIndexRouteImport.update({
   path: '/plugins/',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppPluginsPluginPageRoute = AppPluginsPluginPageRouteImport.update({
+  id: '/plugins/$plugin/$page',
+  path: '/plugins/$plugin/$page',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPluginsPluginPageIndexRoute =
+  AppPluginsPluginPageIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppPluginsPluginPageRoute,
+  } as any)
+const AppPluginsPluginPageSubPageRoute =
+  AppPluginsPluginPageSubPageRouteImport.update({
+    id: '/$subPage',
+    path: '/$subPage',
+    getParentRoute: () => AppPluginsPluginPageRoute,
+  } as any)
 const AppAdminPluginsPluginPageIndexRoute =
   AppAdminPluginsPluginPageIndexRouteImport.update({
     id: '/plugins/$plugin/$page/',
@@ -114,8 +134,11 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AppAdminUsersRoute
   '/admin/': typeof AppAdminIndexRoute
   '/admin/playlists/$playlistId': typeof AppAdminPlaylistsPlaylistIdRoute
+  '/plugins/$plugin/$page': typeof AppPluginsPluginPageRouteWithChildren
   '/admin/playlists/': typeof AppAdminPlaylistsIndexRoute
   '/admin/plugins/': typeof AppAdminPluginsIndexRoute
+  '/plugins/$plugin/$page/$subPage': typeof AppPluginsPluginPageSubPageRoute
+  '/plugins/$plugin/$page/': typeof AppPluginsPluginPageIndexRoute
   '/admin/plugins/$plugin/$page/$subPage': typeof AppAdminPluginsPluginPageSubPageRoute
   '/admin/plugins/$plugin/$page/': typeof AppAdminPluginsPluginPageIndexRoute
 }
@@ -131,6 +154,8 @@ export interface FileRoutesByTo {
   '/admin/playlists/$playlistId': typeof AppAdminPlaylistsPlaylistIdRoute
   '/admin/playlists': typeof AppAdminPlaylistsIndexRoute
   '/admin/plugins': typeof AppAdminPluginsIndexRoute
+  '/plugins/$plugin/$page/$subPage': typeof AppPluginsPluginPageSubPageRoute
+  '/plugins/$plugin/$page': typeof AppPluginsPluginPageIndexRoute
   '/admin/plugins/$plugin/$page/$subPage': typeof AppAdminPluginsPluginPageSubPageRoute
   '/admin/plugins/$plugin/$page': typeof AppAdminPluginsPluginPageIndexRoute
 }
@@ -147,8 +172,11 @@ export interface FileRoutesById {
   '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/admin/': typeof AppAdminIndexRoute
   '/_app/admin/playlists/$playlistId': typeof AppAdminPlaylistsPlaylistIdRoute
+  '/_app/plugins/$plugin/$page': typeof AppPluginsPluginPageRouteWithChildren
   '/_app/admin/playlists/': typeof AppAdminPlaylistsIndexRoute
   '/_app/admin/plugins/': typeof AppAdminPluginsIndexRoute
+  '/_app/plugins/$plugin/$page/$subPage': typeof AppPluginsPluginPageSubPageRoute
+  '/_app/plugins/$plugin/$page/': typeof AppPluginsPluginPageIndexRoute
   '/_app/admin/plugins/$plugin/$page/$subPage': typeof AppAdminPluginsPluginPageSubPageRoute
   '/_app/admin/plugins/$plugin/$page/': typeof AppAdminPluginsPluginPageIndexRoute
 }
@@ -165,8 +193,11 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/'
     | '/admin/playlists/$playlistId'
+    | '/plugins/$plugin/$page'
     | '/admin/playlists/'
     | '/admin/plugins/'
+    | '/plugins/$plugin/$page/$subPage'
+    | '/plugins/$plugin/$page/'
     | '/admin/plugins/$plugin/$page/$subPage'
     | '/admin/plugins/$plugin/$page/'
   fileRoutesByTo: FileRoutesByTo
@@ -182,6 +213,8 @@ export interface FileRouteTypes {
     | '/admin/playlists/$playlistId'
     | '/admin/playlists'
     | '/admin/plugins'
+    | '/plugins/$plugin/$page/$subPage'
+    | '/plugins/$plugin/$page'
     | '/admin/plugins/$plugin/$page/$subPage'
     | '/admin/plugins/$plugin/$page'
   id:
@@ -197,8 +230,11 @@ export interface FileRouteTypes {
     | '/_app/admin/users'
     | '/_app/admin/'
     | '/_app/admin/playlists/$playlistId'
+    | '/_app/plugins/$plugin/$page'
     | '/_app/admin/playlists/'
     | '/_app/admin/plugins/'
+    | '/_app/plugins/$plugin/$page/$subPage'
+    | '/_app/plugins/$plugin/$page/'
     | '/_app/admin/plugins/$plugin/$page/$subPage'
     | '/_app/admin/plugins/$plugin/$page/'
   fileRoutesById: FileRoutesById
@@ -301,6 +337,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminPluginsIndexRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/plugins/$plugin/$page': {
+      id: '/_app/plugins/$plugin/$page'
+      path: '/plugins/$plugin/$page'
+      fullPath: '/plugins/$plugin/$page'
+      preLoaderRoute: typeof AppPluginsPluginPageRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/plugins/$plugin/$page/': {
+      id: '/_app/plugins/$plugin/$page/'
+      path: '/'
+      fullPath: '/plugins/$plugin/$page/'
+      preLoaderRoute: typeof AppPluginsPluginPageIndexRouteImport
+      parentRoute: typeof AppPluginsPluginPageRoute
+    }
+    '/_app/plugins/$plugin/$page/$subPage': {
+      id: '/_app/plugins/$plugin/$page/$subPage'
+      path: '/$subPage'
+      fullPath: '/plugins/$plugin/$page/$subPage'
+      preLoaderRoute: typeof AppPluginsPluginPageSubPageRouteImport
+      parentRoute: typeof AppPluginsPluginPageRoute
+    }
     '/_app/admin/plugins/$plugin/$page/': {
       id: '/_app/admin/plugins/$plugin/$page/'
       path: '/plugins/$plugin/$page'
@@ -342,6 +399,19 @@ const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
   AppAdminRouteChildren,
 )
 
+interface AppPluginsPluginPageRouteChildren {
+  AppPluginsPluginPageSubPageRoute: typeof AppPluginsPluginPageSubPageRoute
+  AppPluginsPluginPageIndexRoute: typeof AppPluginsPluginPageIndexRoute
+}
+
+const AppPluginsPluginPageRouteChildren: AppPluginsPluginPageRouteChildren = {
+  AppPluginsPluginPageSubPageRoute: AppPluginsPluginPageSubPageRoute,
+  AppPluginsPluginPageIndexRoute: AppPluginsPluginPageIndexRoute,
+}
+
+const AppPluginsPluginPageRouteWithChildren =
+  AppPluginsPluginPageRoute._addFileChildren(AppPluginsPluginPageRouteChildren)
+
 interface AppRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppAccountRoute: typeof AppAccountRoute
@@ -349,6 +419,7 @@ interface AppRouteChildren {
   AppChannelsRoute: typeof AppChannelsRoute
   AppGuideRoute: typeof AppGuideRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppPluginsPluginPageRoute: typeof AppPluginsPluginPageRouteWithChildren
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -358,6 +429,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppChannelsRoute: AppChannelsRoute,
   AppGuideRoute: AppGuideRoute,
   AppIndexRoute: AppIndexRoute,
+  AppPluginsPluginPageRoute: AppPluginsPluginPageRouteWithChildren,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

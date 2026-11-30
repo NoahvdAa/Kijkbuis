@@ -248,7 +248,7 @@ Each component has a `type`:
 |---------|-------------------------------------------------------------------------------------------------|
 | `text`  | `text`, with line breaks to keep                                                                |
 | `stats` | `stats`: `{ label, value }` each                                                                |
-| `list`  | `items`: `{ title, subtitle, detail, time, imageUrl }` each, and `emptyText` for an empty list  |
+| `list`  | `items`: `{ title, subtitle, detail, time, imageUrl, watch }` each, and `emptyText` for an empty list |
 | `table` | `columns` (headings), `rows` (a cell per column each), and `emptyText` for an empty table       |
 | `form`  | `action`, `inputs`, `submitLabel` and `successText`, see below                                  |
 
@@ -274,13 +274,25 @@ When saving a form or loading a plugin's page (see "Plugins" below), send the br
 header, such as `Europe/Amsterdam` (`Intl.DateTimeFormat().resolvedOptions().timeZone`). Plugins use it to tell which
 days the user means. Without it, they get the server's.
 
-- Everything is plain text. A list's `emptyText`, and an item's `subtitle`, `detail`, `time` and `imageUrl` can be
-  `null`.
-- A table cell is text, a number, `{ time }` or `null`. Show numbers in the viewer's format, lined up on the right if
-  their column has nothing else, and times in the viewer's time zone.
+- Everything is plain text. A list's `emptyText`, and an item's `subtitle`, `detail`, `time`, `imageUrl` and `watch`
+  can be `null`.
+- A table cell is text, a number, `{ time }`, `{ watch }` or `null`. Show numbers in the viewer's format, lined up on
+  the right if their column has nothing else, and times in the viewer's time zone.
+- `watch` is a channel's ID. Show a Watch button that plays it, like picking it from the channels.
 - Show `time` in the viewer's time zone. `imageUrl` is always http(s); load it with `referrerpolicy="no-referrer"` and
   show it as a 16:9 thumbnail.
 - Skip component types you don't know. If the request fails, show the page without the sections.
+
+### Pages next to the guide
+
+Plugins can also add pages of their own next to the channels and the guide.
+
+- `GET /api/pages` lists the ones the user may see, in order: `{ plugin, id, title, subPages }`, with `subPages` as
+  `{ id, title }`. Link to them next to the channels and the guide, and show a page's sub-pages as tabs on it, next
+  to one for the page itself.
+- `GET /api/pages/<plugin id>/<page id>` puts a page together, and `/api/pages/<plugin id>/<page id>/<sub-page id>`
+  a sub-page. They work like a plugin's admin pages (see "Plugins" below), filters included, but any logged-in user
+  the plugin lets see them can load them. Everyone else gets a `404`.
 
 ## 6. Admin screens
 

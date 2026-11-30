@@ -20,15 +20,18 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 
 /**
- * Puts together a plugin's page or sub-page for an admin. The query of the request has what's filled in in the page's
- * filters.
+ * Puts together a plugin's page or sub-page, either one on the admin screens for an admin, or one for viewers for a
+ * user the plugin lets see it. The query of the request has what's filled in in the page's filters.
  */
 public class GetPluginPageHandler extends AuthenticatedHandler {
 
     private static final Logger LOGGER = LogManager.getLogger(GetPluginPageHandler.class);
 
-    public GetPluginPageHandler(@NotNull KijkbuisApp app) {
-        super(app, Privilege.ADMIN);
+    private final UiRegistry.Area area;
+
+    public GetPluginPageHandler(@NotNull KijkbuisApp app, @NotNull UiRegistry.Area area) {
+        super(app, area == UiRegistry.Area.ADMIN ? Privilege.ADMIN : null);
+        this.area = area;
     }
 
     @Override
@@ -36,9 +39,10 @@ public class GetPluginPageHandler extends AuthenticatedHandler {
         String plugin = Requests.pathParam(exchange, "plugin");
         String subPage = Requests.pathParam(exchange, "subPage");
         UiRegistry.RegisteredPage page = subPage != null
-                ? this.app.uiRegistry().page(plugin, Requests.pathParam(exchange, "page"), subPage)
-                : this.app.uiRegistry().page(plugin, null, Requests.pathParam(exchange, "page"));
-        if (page == null) {
+                ? this.app.uiRegistry().page(this.area, plugin, Requests.pathParam(exchange, "page"), subPage)
+                : this.app.uiRegistry().page(this.area, plugin, null, Requests.pathParam(exchange, "page"));
+        // Pages someone may not see are as good as not there for them
+        if (page == null || (this.area == UiRegistry.Area.VIEWER && !this.app.uiRegistry().canSee(page, user))) {
             throw new ApiException(StatusCodes.NOT_FOUND, "Not found");
         }
 

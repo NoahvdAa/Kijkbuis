@@ -36,10 +36,10 @@ public class ListPluginsHandler extends AuthenticatedHandler {
             // The version changes with the icon, so browsers can keep it for good
             obj.addProperty("iconUrl", plugin.icon() != null ? "/api/plugins/" + info.id() + "/icon?v=" + plugin.icon().version() : null);
             JsonArray pages = new JsonArray();
-            for (UiRegistry.RegisteredPage page : this.app.uiRegistry().pages(info.id(), null)) {
+            for (UiRegistry.RegisteredPage page : this.app.uiRegistry().pages(UiRegistry.Area.ADMIN, info.id(), null)) {
                 JsonObject item = page(page);
                 JsonArray subPages = new JsonArray();
-                for (UiRegistry.RegisteredPage subPage : this.app.uiRegistry().pages(info.id(), page.id())) {
+                for (UiRegistry.RegisteredPage subPage : this.app.uiRegistry().pages(UiRegistry.Area.ADMIN, info.id(), page.id())) {
                     subPages.add(page(subPage));
                 }
                 item.add("subPages", subPages);

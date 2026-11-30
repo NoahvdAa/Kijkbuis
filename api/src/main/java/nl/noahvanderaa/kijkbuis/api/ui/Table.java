@@ -15,6 +15,7 @@ import java.util.List;
  *     <li>a {@link String}, shown as is</li>
  *     <li>a {@link Number}, shown in the viewer's own format, such as 1,234. Columns of numbers line up on the right.</li>
  *     <li>an {@link Instant}, shown as a date and time in the viewer's own time zone</li>
+ *     <li>a {@link WatchButton}, a button that puts a channel on the viewer's TV</li>
  *     <li>null, for an empty cell</li>
  * </ul>
  */
@@ -48,8 +49,8 @@ public final class Table implements Component {
             throw new IllegalArgumentException("The table has " + this.columns.size() + " columns, but the row has " + cells.length + " cells");
         }
         for (Object cell : cells) {
-            if (cell != null && !(cell instanceof String) && !(cell instanceof Number) && !(cell instanceof Instant)) {
-                throw new IllegalArgumentException("A table can't show a " + cell.getClass().getName() + ", only text, numbers and instants");
+            if (cell != null && !(cell instanceof String) && !(cell instanceof Number) && !(cell instanceof Instant) && !(cell instanceof WatchButton)) {
+                throw new IllegalArgumentException("A table can't show a " + cell.getClass().getName() + ", only text, numbers, instants and watch buttons");
             }
         }
         // Arrays.asList, since List.of doesn't take nulls

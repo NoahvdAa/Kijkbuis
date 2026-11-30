@@ -45,6 +45,7 @@ import nl.noahvanderaa.kijkbuis.http.handler.stream.StartStreamHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.stream.StopStreamHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.ui.GetPluginPageHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.ui.ListSectionsHandler;
+import nl.noahvanderaa.kijkbuis.http.handler.ui.ListViewerPagesHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.ui.SubmitFormHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.user.GetCurrentUserHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.user.ListUsersHandler;
@@ -169,8 +170,11 @@ public class KijkbuisApp {
                 .get("/api/ui/{slot}", new ListSectionsHandler(this))
                 .get("/api/plugins", new ListPluginsHandler(this))
                 .get("/api/plugins/{plugin}/icon", new GetPluginIconHandler(this))
-                .get("/api/plugins/{plugin}/pages/{page}", new GetPluginPageHandler(this))
-                .get("/api/plugins/{plugin}/pages/{page}/{subPage}", new GetPluginPageHandler(this))
+                .get("/api/plugins/{plugin}/pages/{page}", new GetPluginPageHandler(this, UiRegistry.Area.ADMIN))
+                .get("/api/plugins/{plugin}/pages/{page}/{subPage}", new GetPluginPageHandler(this, UiRegistry.Area.ADMIN))
+                .get("/api/pages", new ListViewerPagesHandler(this))
+                .get("/api/pages/{plugin}/{page}", new GetPluginPageHandler(this, UiRegistry.Area.VIEWER))
+                .get("/api/pages/{plugin}/{page}/{subPage}", new GetPluginPageHandler(this, UiRegistry.Area.VIEWER))
                 .post("/api/plugins/{plugin}/*", new SubmitFormHandler(this))
                 .get("/live/{token}/{file}", new GetStreamFileHandler(this))
                 .setFallbackHandler(this.fallbackHandler())

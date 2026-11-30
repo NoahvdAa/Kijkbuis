@@ -1,4 +1,4 @@
-import {Link} from '@tanstack/react-router';
+import {getRouteApi, Link} from '@tanstack/react-router';
 import {
     type KeyboardEvent,
     type PointerEvent,
@@ -21,6 +21,8 @@ import {Brand} from './Brand';
 import {ExitFullscreenIcon, FullscreenIcon} from './Icons';
 import {MultiviewPicker} from './MultiviewPicker';
 import {Player} from './Player';
+
+const appRoute = getRouteApi('/_app');
 
 type TvScreenProps = {
     /** Full screen while watching, or small in the top left while a menu is open */
@@ -718,6 +720,7 @@ type TvOverlayProps = {
 
 function TvOverlay({user, visible, pickingMultiview, onPickingMultiviewChange, onArrange}: TvOverlayProps) {
     const fullscreen = useFullscreenElement() === document.documentElement;
+    const pages = appRoute.useLoaderData();
 
     return <header
         className={`absolute inset-x-0 top-0 z-20 flex flex-wrap items-center gap-x-6 gap-y-3 bg-screen/80 px-4 py-3 transition-opacity duration-200 sm:px-6 ${visible ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
@@ -731,6 +734,9 @@ function TvOverlay({user, visible, pickingMultiview, onPickingMultiviewChange, o
         <nav className="flex flex-wrap gap-2 sm:ml-auto">
             <Link to="/channels" className={overlayButtonClassName}>Channels</Link>
             <Link to="/guide" className={overlayButtonClassName}>Guide</Link>
+            {pages.map((page) => <Link key={`${page.plugin}/${page.id}`} to="/plugins/$plugin/$page"
+                                       params={{plugin: page.plugin, page: page.id}}
+                                       className={overlayButtonClassName}>{page.title}</Link>)}
             {hasPrivilege(user, 'admin') && <Link to="/admin" className={overlayButtonClassName}>Admin</Link>}
             <Link to="/account" className={overlayButtonClassName}>{user.displayName}</Link>
             {canFullscreenPage() && <button

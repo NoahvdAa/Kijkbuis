@@ -42,10 +42,21 @@ const appRoute = getRouteApi('/_app');
 
 function MenuNav() {
     const {user} = appRoute.useRouteContext();
+    const pages = appRoute.useLoaderData();
     const activeProps = {className: 'border-accent! text-fg!'};
     return <nav className="flex flex-wrap gap-x-5 gap-y-2">
         <Link to="/channels" className={linkClassName} activeProps={activeProps}>Channels</Link>
         <Link to="/guide" className={linkClassName} activeProps={activeProps}>Guide</Link>
+        {pages.map((page) => <Link
+            key={`${page.plugin}/${page.id}`}
+            to="/plugins/$plugin/$page"
+            params={{plugin: page.plugin, page: page.id}}
+            activeOptions={{includeSearch: false}}
+            className={linkClassName}
+            activeProps={activeProps}
+        >
+            {page.title}
+        </Link>)}
         <Link to="/account" className={linkClassName} activeProps={activeProps}>Account</Link>
         {hasPrivilege(user, 'admin') &&
             <Link to="/admin" className={linkClassName} activeProps={activeProps}>Admin</Link>}

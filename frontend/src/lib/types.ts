@@ -189,8 +189,8 @@ export type PluginComponent =
     | PluginForm
     | PluginFilter;
 
-/** Text, a number, a time, or nothing */
-export type PluginTableCell = string | number | { time: string } | null;
+/** Text, a number, a time, a button that puts a channel on the TV, or nothing */
+export type PluginTableCell = string | number | { time: string } | { watch: string } | null;
 
 export type PluginListItem = {
     title: string
@@ -199,6 +199,8 @@ export type PluginListItem = {
     /** When it happened */
     time: string | null
     imageUrl: string | null
+    /** The ID of the channel its Watch button puts on the TV, if it has one */
+    watch: string | null
 };
 
 /** A form a plugin added, which is saved by sending its values to the plugin's endpoint */
@@ -256,7 +258,7 @@ export type PluginFilter = {
     submitLabel: string
 };
 
-/** A page a plugin adds to the admin screens */
+/** A page a plugin adds to the admin screens, or next to the channels and the guide */
 export type PluginPage = {
     plugin: string
     /** The page it's a sub-page of, if any */
@@ -264,4 +266,13 @@ export type PluginPage = {
     id: string
     title: string
     sections: PluginSection[]
+};
+
+/** A page a plugin adds next to the channels and the guide, which the user may see, for the links to it */
+export type ViewerPageLink = {
+    plugin: string
+    id: string
+    title: string
+    /** Shown as tabs on the page, next to one for the page itself */
+    subPages: { id: string, title: string }[]
 };

@@ -1,6 +1,9 @@
+import {useNavigate} from '@tanstack/react-router';
 import {formatDateTime} from '#/lib/time';
+import {useTv} from '#/lib/tv';
 import type {PluginComponent, PluginListItem, PluginSection, PluginTableCell} from '#/lib/types';
 import {AdminSection} from './admin/AdminParts';
+import {Button} from './Button';
 import {EpgImage} from './EpgImage';
 import {SectionFilter} from './SectionFilter';
 import {SectionForm} from './SectionForm';
@@ -73,6 +76,7 @@ function ItemList({items, emptyText}: { items: PluginListItem[], emptyText: stri
                     {item.detail && <span>{item.detail}</span>}
                     {item.time && <time dateTime={item.time}>{formatDateTime(item.time)}</time>}
                 </div>}
+            {item.watch && <WatchButton channelId={item.watch} label={`Watch ${item.title}`}/>}
         </li>)}
     </ul>;
 }
@@ -119,8 +123,25 @@ function TableCell({cell}: { cell: PluginTableCell }) {
         return <span className="font-mono tabular-nums">{cell.toLocaleString()}</span>;
     }
     if (typeof cell === 'object') {
-        return <time dateTime={cell.time}
-                     className="font-mono whitespace-nowrap tabular-nums">{formatDateTime(cell.time)}</time>;
+        return 'watch' in cell
+            ? <WatchButton channelId={cell.watch}/>
+            : <time dateTime={cell.time} className="font-mono whitespace-nowrap tabular-nums">{formatDateTime(cell.time)}</time>;
     }
     return cell;
+}
+
+/**
+ * Puts a channel on the TV, on the screen picked in multiview, and goes back to the TV, like picking it from the
+ * channels.
+ *
+ * @param label what screen readers say, when the button's own text doesn't say what it watches
+ */
+function WatchButton({channelId, label}: { channelId: string, label?: string }) {
+    const {watch} = useTv();
+    const navigate = useNavigate();
+
+    return <Button small aria-label={label} className="shrink-0" onClick={() => {
+        watch(channelId);
+        navigate({to: '/'});
+    }}>Watch</Button>;
 }

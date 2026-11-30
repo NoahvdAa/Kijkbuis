@@ -64,6 +64,7 @@ class PluginTest {
     private static TestServer server;
     private static String viewer;
     private static String admin;
+    private static String kid;
     private static final Map<String, String> channelIds = new HashMap<>();
 
     @BeforeAll
@@ -101,6 +102,7 @@ class PluginTest {
         server = TestServer.start(tempDir);
         admin = server.login("admin-1", "admin", List.of("admins"));
         viewer = server.login("viewer-1", "viewer", List.of());
+        kid = server.login("kid-1", "kid", List.of("kids"));
 
         JsonObject body = new JsonObject();
         body.addProperty("name", "Plugin channels");
@@ -224,6 +226,41 @@ class PluginTest {
     }
 
     @Test
+    void pluginsAddPagesForViewers() throws Exception {
+        assertEquals(JsonParser.parseString("""
+                [{"plugin": "test", "id": "tonight", "title": "Tonight", "subPages": [{"id": "sports", "title": "Sports"}]}]
+                """), json(server.get("/api/pages", viewer)));
+        assertEquals(List.of("tonight", "kids"), json(server.get("/api/pages", kid)).getAsJsonArray().asList().stream()
+                .map((page) -> page.getAsJsonObject().get("id").getAsString())
+                .toList(), "The plugin says only kids see their page");
+        assertEquals(401, server.send("GET", "/api/pages", null, null).statusCode());
+
+        HttpResponse<String> response = server.get("/api/pages/test/tonight", viewer);
+        assertEquals(200, response.statusCode(), response.body());
+        JsonObject page = json(response).getAsJsonObject();
+        assertEquals("Tonight", page.get("title").getAsString());
+        assertTrue(page.get("parent").isJsonNull());
+        JsonArray components = page.getAsJsonArray("sections").get(0).getAsJsonObject().getAsJsonArray("components");
+        JsonArray items = components.get(0).getAsJsonObject().getAsJsonArray("items");
+        assertEquals("5f2b8d1e-4c3a-4b7e-9a61-0d8e2f7c1b34", items.get(0).getAsJsonObject().get("watch").getAsString());
+        assertTrue(items.get(1).getAsJsonObject().get("watch").isJsonNull());
+        assertEquals(JsonParser.parseString("""
+                [["NPO 1", {"watch": "5f2b8d1e-4c3a-4b7e-9a61-0d8e2f7c1b34"}]]
+                """), components.get(1).getAsJsonObject().getAsJsonArray("rows"), "Watch buttons can be told apart from text");
+
+        response = server.get("/api/pages/test/tonight/sports", viewer);
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals("tonight", json(response).getAsJsonObject().get("parent").getAsString());
+
+        assertEquals(200, server.get("/api/pages/test/kids", kid).statusCode());
+        assertEquals(404, server.get("/api/pages/test/kids", viewer).statusCode(), "Pages someone may not see aren't there for them");
+        assertEquals(404, server.get("/api/pages/test/kids", admin).statusCode(), "Not even for admins");
+        assertEquals(404, server.get("/api/pages/test/lookup", admin).statusCode(), "Admin pages aren't pages for viewers");
+        assertEquals(404, server.get("/api/plugins/test/pages/tonight", admin).statusCode(), "Nor the other way around");
+        assertEquals(404, server.get("/api/pages/test/sports", viewer).statusCode(), "Sub-pages are only below their page");
+    }
+
+    @Test
     void pluginsOnlySeeTheApiAndTheJdk() {
         assertEquals(List.of("enabled test", "sees Kijkbuis: false", "sees Gson: false"), seen(testPlugin()).subList(0, 3));
     }
@@ -248,7 +285,7 @@ class PluginTest {
         assertTrue(seen.contains("on Blocked: Blocked show"), "Plugins can look up what's on: " + seen);
         assertTrue(seen.contains("now on Blocked: Blocked show, next: Blocked later"), seen.toString());
         assertTrue(seen.contains("found viewer (Test user viewer) with [], and null for an unknown ID"), "Plugins can look up users: " + seen);
-        assertTrue(seen.contains("everyone: admin, viewer"), "In order of their display names: " + seen);
+        assertTrue(seen.contains("everyone: admin, kid, viewer"), "In order of their display names: " + seen);
         assertFalse(seen.stream().anyMatch((line) -> line.startsWith("started ") && line.endsWith(" Blocked")), "It never started");
     }
 
@@ -296,8 +333,9 @@ class PluginTest {
                 """), components.get(1));
         assertEquals(JsonParser.parseString("""
                 {"type": "list", "emptyText": "Nothing here", "items": [
-                    {"title": "Live show", "subtitle": "Live", "detail": "5 min", "time": "2026-10-28T20:00:00Z", "imageUrl": "https://example.com/live.png"},
-                    {"title": "Sneaky", "subtitle": null, "detail": null, "time": null, "imageUrl": null}
+                    {"title": "Live show", "subtitle": "Live", "detail": "5 min", "time": "2026-10-28T20:00:00Z", "imageUrl": "https://example.com/live.png",
+                        "watch": null},
+                    {"title": "Sneaky", "subtitle": null, "detail": null, "time": null, "imageUrl": null, "watch": null}
                 ]}
                 """), components.get(2), "Only http(s) images get through");
         assertEquals(JsonParser.parseString("""

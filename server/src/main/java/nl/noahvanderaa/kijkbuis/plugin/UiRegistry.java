@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
@@ -60,17 +61,33 @@ public class UiRegistry {
      * @param parent the ID of the page this is a sub-page of, or null if it's a page of its own
      * @throws IllegalArgumentException if the ID isn't valid, or the plugin already has a page with it there
      */
-    public void registerPage(@NotNull PluginInfo plugin, @Nullable String parent, @NotNull String id, @NotNull String title, @NotNull PageProvider provider) {
+    public void registerPage(@NotNull PluginInfo plugin, @NotNull Area area, @Nullable String parent, @NotNull String id, @NotNull String title,
+                             @NotNull PageProvider provider) {
         if (!PAGE_ID.matcher(id).matches()) {
             throw new IllegalArgumentException("A page's ID must be lowercase letters, digits and dashes, rather than " + id);
         }
         synchronized (this.lock) {
-            if (this.page(plugin.id(), parent, id) != null) {
+            if (this.page(area, plugin.id(), parent, id) != null) {
                 throw new IllegalArgumentException(plugin.name() + " already has a page at " + (parent != null ? parent + "/" : "") + id);
             }
             List<RegisteredPage> pages = new ArrayList<>(this.pages);
-            pages.add(new RegisteredPage(plugin, parent, id, title, provider));
+            pages.add(new RegisteredPage(plugin, area, parent, id, title, provider, null));
             this.pages = List.copyOf(pages);
+        }
+    }
+
+    /**
+     * Only shows a page for viewers, and its sub-pages, to the users the plugin says yes to.
+     *
+     * @param id the ID of one of the plugin's pages for viewers, which has been registered
+     */
+    public void visibleTo(@NotNull PluginInfo plugin, @NotNull String id, @NotNull Predicate<? super User> who) {
+        synchronized (this.lock) {
+            this.pages = this.pages.stream()
+                    .map((page) -> page.area() == Area.VIEWER && page.plugin().id().equals(plugin.id()) && page.parent() == null && page.id().equals(id)
+                            ? new RegisteredPage(page.plugin(), page.area(), null, page.id(), page.title(), page.provider(), who)
+                            : page)
+                    .toList();
         }
     }
 
@@ -112,8 +129,10 @@ public class UiRegistry {
      * @return the pages, in the order they were registered
      */
     @NotNull
-    public List<RegisteredPage> pages(@NotNull String pluginId, @Nullable String parent) {
-        return this.pages.stream().filter((page) -> page.plugin().id().equals(pluginId) && Objects.equals(page.parent(), parent)).toList();
+    public List<RegisteredPage> pages(@NotNull Area area, @NotNull String pluginId, @Nullable String parent) {
+        return this.pages.stream()
+                .filter((page) -> page.area() == area && page.plugin().id().equals(pluginId) && Objects.equals(page.parent(), parent))
+                .toList();
     }
 
     /**
@@ -121,8 +140,34 @@ public class UiRegistry {
      * @return the page, or null if there's none
      */
     @Nullable
-    public RegisteredPage page(@NotNull String pluginId, @Nullable String parent, @NotNull String id) {
-        return this.pages(pluginId, parent).stream().filter((page) -> page.id().equals(id)).findFirst().orElse(null);
+    public RegisteredPage page(@NotNull Area area, @NotNull String pluginId, @Nullable String parent, @NotNull String id) {
+        return this.pages(area, pluginId, parent).stream().filter((page) -> page.id().equals(id)).findFirst().orElse(null);
+    }
+
+    /**
+     * @return the pages for viewers that the user may see, of every plugin, in the order they were registered. Their
+     * sub-pages aren't in it.
+     */
+    @NotNull
+    public List<RegisteredPage> viewerPages(@NotNull User user) {
+        return this.pages.stream().filter((page) -> page.area() == Area.VIEWER && page.parent() == null && this.canSee(page, user)).toList();
+    }
+
+    /**
+     * @return whether the user may see a page for viewers, which for a sub-page is up to its page. If the plugin's check
+     * fails, the error is logged and they may not.
+     */
+    public boolean canSee(@NotNull RegisteredPage page, @NotNull User user) {
+        RegisteredPage owner = page.parent() != null ? this.page(page.area(), page.plugin().id(), null, page.parent()) : page;
+        if (owner == null || owner.visibleTo() == null) {
+            return owner != null;
+        }
+        try {
+            return owner.visibleTo().test(user);
+        } catch (Exception | LinkageError ex) {
+            LOGGER.error("{} failed to say who may see its page {}", page.plugin().name(), owner.id(), ex);
+            return false;
+        }
     }
 
     /**
@@ -140,14 +185,28 @@ public class UiRegistry {
     }
 
     /**
-     * @param plugin the plugin the page belongs to
-     * @param parent the ID of the page it's a sub-page of, or null if it's a page of its own
-     * @param id     the page's ID within the plugin, or within its parent
-     * @param title  the name of the page in the menu
+     * Where a plugin's page goes. Each has IDs of its own, so a plugin can have a page with the same ID in both.
      */
-    public record RegisteredPage(@NotNull PluginInfo plugin, @Nullable String parent, @NotNull String id,
-                                 @NotNull String title,
-                                 @NotNull PageProvider provider) {
+    public enum Area {
+        /**
+         * The admin screens, only for admins
+         */
+        ADMIN,
+        /**
+         * Next to the channels and the guide, for everyone the plugin lets see it
+         */
+        VIEWER
+    }
+
+    /**
+     * @param plugin    the plugin the page belongs to
+     * @param parent    the ID of the page it's a sub-page of, or null if it's a page of its own
+     * @param id        the page's ID within the plugin, or within its parent
+     * @param title     the name of the page in the menu
+     * @param visibleTo for a page for viewers, who may see it, or null if everyone may
+     */
+    public record RegisteredPage(@NotNull PluginInfo plugin, @NotNull Area area, @Nullable String parent, @NotNull String id,
+                                 @NotNull String title, @NotNull PageProvider provider, @Nullable Predicate<? super User> visibleTo) {
     }
 
     /**

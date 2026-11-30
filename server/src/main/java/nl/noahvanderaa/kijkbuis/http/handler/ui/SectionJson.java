@@ -18,6 +18,7 @@ import nl.noahvanderaa.kijkbuis.api.ui.NumberInput;
 import nl.noahvanderaa.kijkbuis.api.ui.Select;
 import nl.noahvanderaa.kijkbuis.api.ui.Stats;
 import nl.noahvanderaa.kijkbuis.api.ui.Table;
+import nl.noahvanderaa.kijkbuis.api.ui.WatchButton;
 import nl.noahvanderaa.kijkbuis.api.ui.Text;
 import nl.noahvanderaa.kijkbuis.api.ui.TextInput;
 import nl.noahvanderaa.kijkbuis.plugin.UiRegistry;
@@ -95,6 +96,7 @@ final class SectionJson {
                     item.addProperty("detail", listItem.detail());
                     item.addProperty("time", listItem.time() != null ? listItem.time().toString() : null);
                     item.addProperty("imageUrl", httpUrl(listItem.imageUrl()));
+                    item.addProperty("watch", listItem.watch() != null ? listItem.watch().toString() : null);
                     items.add(item);
                 }
                 obj.add("items", items);
@@ -140,8 +142,8 @@ final class SectionJson {
     }
 
     /**
-     * @return the cell of a table: text and numbers as themselves, and an instant as an object, so the frontend can tell
-     * it apart from text
+     * @return the cell of a table: text and numbers as themselves, and instants and watch buttons as objects, so the
+     * frontend can tell them apart from text
      */
     @NotNull
     private static JsonElement cell(@Nullable Object cell) {
@@ -152,6 +154,11 @@ final class SectionJson {
             case Instant time -> {
                 JsonObject obj = new JsonObject();
                 obj.addProperty("time", time.toString());
+                yield obj;
+            }
+            case WatchButton button -> {
+                JsonObject obj = new JsonObject();
+                obj.addProperty("watch", button.channelId().toString());
                 yield obj;
             }
             // Table only takes the kinds above

@@ -272,7 +272,7 @@ context.ui().register(Slot.ACCOUNT, (viewer) -> List.of(new Section("Recently wa
 |------------|------------------------------------------------------------------------------------------------------|
 | `Text`     | A paragraph. Line breaks are kept.                                                                   |
 | `Stats`    | A row of figures with a label each. Format the figures yourself, such as `12 h`.                     |
-| `ItemList` | Rows with a title, and optionally a subtitle, a short detail, a time and a 16:9 thumbnail. With `emptyText` for when it has no rows. |
+| `ItemList` | Rows with a title, and optionally a subtitle, a short detail, a time, a 16:9 thumbnail and a Watch button. With `emptyText` for when it has no rows. |
 | `Table`    | Rows with the same columns. See below.                                                               |
 | `Form`     | Inputs to fill in, and a button that saves them to the plugin's endpoint. See below.                |
 
@@ -285,10 +285,24 @@ for (UserStats stats : statsPerUser) {
 }
 ```
 
-Each cell is text, a number, an `Instant` or `null` for an empty cell. Numbers are shown in the viewer's own format
-(such as 1,234), and columns of them line up on the right. Instants are shown in the viewer's own time zone. A row
-with more or fewer cells than columns, or a cell of another kind, throws right away. On narrow screens, wide tables
-scroll by themselves.
+Each cell is text, a number, an `Instant`, a `WatchButton` (see below) or `null` for an empty cell. Numbers are shown
+in the viewer's own format (such as 1,234), and columns of them line up on the right. Instants are shown in the
+viewer's own time zone. A row with more or fewer cells than columns, or a cell of another kind, throws right away. On
+narrow screens, wide tables scroll by themselves.
+
+### Watch buttons
+
+A list item or a table cell can have a button that puts a channel on the viewer's TV, on the screen they picked in
+multiview, and goes back to the TV. It works in sections everywhere, such as to watch a channel again from the
+account page:
+
+```java
+new ListItem(programme.title()).subtitle(channel.name()).watch(channel.id());
+new Table("Channel", "On now", "").row(channel.name(), now.title(), new WatchButton(channel.id()));
+```
+
+The button only has the channel's ID, so one that's gone by now, such as after its playlist was removed, fails to
+start like any channel that's down.
 
 ### Forms
 
@@ -344,8 +358,34 @@ context.ui().handleForm("settings", (viewer, values) -> {
 
 ### Pages of its own
 
-A plugin can also add pages to the admin screens, such as a lookup of what everyone watched. They get a link in the
-admin menu, only admins can open them, and they're made of the same sections and components:
+A plugin can also add pages of its own, made of the same sections and components. There are two kinds: pages for
+viewers next to the channels and the guide, and pages on the admin screens. They work the same, apart from where they
+are and who sees them.
+
+#### Pages for viewers
+
+These get a link in the menus and in the bar on the TV, next to the channels and the guide. Everyone who's logged in
+can open them, unless the plugin says who may:
+
+```java
+context.ui().registerViewerPage("sports", "Sports", (viewer, filters) -> List.of(new Section("On today", sportsToday(viewer))))
+        .visibleTo((user) -> !user.groups().contains("kids"))
+        .subPage("football", "Football", this::football)
+        .subPage("cycling", "Cycling", this::cycling);
+```
+
+- The page's URL is `/plugins/<plugin id>/<page id>`. Page IDs are lowercase letters, digits and dashes, and apart
+  from the ones of the plugin's admin pages.
+- `visibleTo` is asked every time someone loads the menus or opens the page, so keep it quick. Users it says no to
+  don't get a link, and can't open the page or its sub-pages. A check that throws is logged, and hides the page.
+- Sub-pages are tabs on the page, next to one for the page itself, at `/plugins/<plugin id>/<page id>/<sub-page id>`.
+  They can't have sub-pages of their own.
+- Watch buttons fit in well here, such as for a schedule of what's on.
+
+#### Admin pages
+
+These are for things like a lookup of what everyone watched. They get a link in the admin menu, and only admins can
+open them:
 
 ```java
 context.ui().registerPage("playback", "Playback", (viewer, filters) -> {
@@ -385,8 +425,8 @@ context.ui().registerPage("playback", "Playback", (viewer, filters) -> {
   }
   new Filter().add(new DateRangeInput("period", "Between").value(period));
   ```
-- Filters only work on a plugin's own pages. In sections elsewhere, they're left out.
-- A provider that throws is logged, and the admin sees the page couldn't be put together.
+- Filters work on both kinds of pages, but not in sections elsewhere, where they're left out.
+- A provider that throws is logged, and the viewer sees the page couldn't be put together.
 
 ### Things to know
 

@@ -26,6 +26,7 @@ import nl.noahvanderaa.kijkbuis.api.ui.Stats;
 import nl.noahvanderaa.kijkbuis.api.ui.Table;
 import nl.noahvanderaa.kijkbuis.api.ui.Text;
 import nl.noahvanderaa.kijkbuis.api.ui.TextInput;
+import nl.noahvanderaa.kijkbuis.api.ui.WatchButton;
 import nl.noahvanderaa.kijkbuis.api.user.User;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -54,6 +55,7 @@ import java.util.stream.Collectors;
 public class TestPlugin implements KijkbuisPlugin, Listener, Supplier<List<String>> {
 
     private static final Settings DEFAULT_SETTINGS = new Settings("Hello", 90, true, "missing");
+    private static final UUID TONIGHT_CHANNEL = UUID.fromString("5f2b8d1e-4c3a-4b7e-9a61-0d8e2f7c1b34");
 
     private final List<String> seen = new CopyOnWriteArrayList<>();
     private final Map<UUID, Settings> settings = new ConcurrentHashMap<>();
@@ -117,6 +119,15 @@ public class TestPlugin implements KijkbuisPlugin, Listener, Supplier<List<Strin
         context.ui().registerPage("broken", "Broken", (viewer, filters) -> {
             throw new IllegalStateException("Broken on purpose");
         });
+
+        context.ui().registerViewerPage("tonight", "Tonight", (viewer, filters) -> List.of(new Section("On tonight",
+                new ItemList()
+                        .add(new ListItem("Journaal").subtitle("NPO 1").watch(TONIGHT_CHANNEL))
+                        .add(new ListItem("Nothing to watch")),
+                new Table("Channel", "").row("NPO 1", new WatchButton(TONIGHT_CHANNEL))
+        ))).subPage("sports", "Sports", (viewer, filters) -> List.of(new Section("Sports", new Text("Only on a sub-page"))));
+        context.ui().registerViewerPage("kids", "Kids", (viewer, filters) -> List.of(new Section("For kids", new Text("Cartoons"))))
+                .visibleTo((user) -> user.groups().contains("kids"));
 
         context.ui().handleForm("settings", (viewer, values) -> {
             Long days = values.number("days");

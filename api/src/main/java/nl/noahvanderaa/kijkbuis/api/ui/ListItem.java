@@ -4,6 +4,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * An item in an {@link ItemList}: a title, with optional details around it.
@@ -15,6 +16,7 @@ public final class ListItem {
     private String detail = null;
     private Instant time = null;
     private String imageUrl = null;
+    private UUID watch = null;
 
     public ListItem(@NotNull String title) {
         this.title = title;
@@ -56,6 +58,16 @@ public final class ListItem {
         return this;
     }
 
+    /**
+     * @param channelId the ID of a channel, such as {@code stream.channel().id()}, which gives the item a button that puts
+     *                  it on the viewer's TV, on the screen they picked in multiview
+     */
+    @NotNull
+    public ListItem watch(@Nullable UUID channelId) {
+        this.watch = channelId;
+        return this;
+    }
+
     @NotNull
     public String title() {
         return this.title;
@@ -81,4 +93,11 @@ public final class ListItem {
         return this.imageUrl;
     }
 
+    /**
+     * @return the ID of the channel the item's button puts on the TV, or null if it has none
+     */
+    @Nullable
+    public UUID watch() {
+        return this.watch;
+    }
 }

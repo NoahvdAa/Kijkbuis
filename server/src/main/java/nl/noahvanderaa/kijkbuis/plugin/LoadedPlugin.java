@@ -9,11 +9,13 @@ import nl.noahvanderaa.kijkbuis.api.plugin.PluginContext;
 import nl.noahvanderaa.kijkbuis.api.plugin.PluginInfo;
 import nl.noahvanderaa.kijkbuis.api.scheduler.Scheduler;
 import nl.noahvanderaa.kijkbuis.api.ui.AdminPage;
+import nl.noahvanderaa.kijkbuis.api.ui.ViewerPage;
 import nl.noahvanderaa.kijkbuis.api.ui.FormHandler;
 import nl.noahvanderaa.kijkbuis.api.ui.PageProvider;
 import nl.noahvanderaa.kijkbuis.api.ui.SectionProvider;
 import nl.noahvanderaa.kijkbuis.api.ui.Slot;
 import nl.noahvanderaa.kijkbuis.api.ui.UiManager;
+import nl.noahvanderaa.kijkbuis.api.user.User;
 import nl.noahvanderaa.kijkbuis.api.user.Users;
 import nl.noahvanderaa.kijkbuis.database.Database;
 import org.apache.logging.log4j.LogManager;
@@ -28,7 +30,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.function.Predicate;
 
 /**
  * A plugin Kijkbuis loaded, which is also what the plugin gets as its context.
@@ -100,12 +104,33 @@ public final class LoadedPlugin implements PluginContext {
             @Override
             @NotNull
             public AdminPage registerPage(@NotNull String id, @NotNull String title, @NotNull PageProvider provider) {
-                ui.registerPage(info, null, id, title, provider);
+                ui.registerPage(info, UiRegistry.Area.ADMIN, null, id, title, provider);
                 return new AdminPage() {
                     @Override
                     @NotNull
                     public AdminPage subPage(@NotNull String subPageId, @NotNull String subPageTitle, @NotNull PageProvider subPageProvider) {
-                        ui.registerPage(info, id, subPageId, subPageTitle, subPageProvider);
+                        ui.registerPage(info, UiRegistry.Area.ADMIN, id, subPageId, subPageTitle, subPageProvider);
+                        return this;
+                    }
+                };
+            }
+
+            @Override
+            @NotNull
+            public ViewerPage registerViewerPage(@NotNull String id, @NotNull String title, @NotNull PageProvider provider) {
+                ui.registerPage(info, UiRegistry.Area.VIEWER, null, id, title, provider);
+                return new ViewerPage() {
+                    @Override
+                    @NotNull
+                    public ViewerPage visibleTo(@NotNull Predicate<User> who) {
+                        ui.visibleTo(info, id, Objects.requireNonNull(who, "who"));
+                        return this;
+                    }
+
+                    @Override
+                    @NotNull
+                    public ViewerPage subPage(@NotNull String subPageId, @NotNull String subPageTitle, @NotNull PageProvider subPageProvider) {
+                        ui.registerPage(info, UiRegistry.Area.VIEWER, id, subPageId, subPageTitle, subPageProvider);
                         return this;
                     }
                 };
