@@ -272,6 +272,14 @@ public class KijkbuisApp {
     }
 
     /**
+     * @return Kijkbuis' version, such as 1.0.0-SNAPSHOT
+     */
+    @NotNull
+    static String version() {
+        return VERSION;
+    }
+
+    /**
      * @return the version of Kijkbuis, see gradle.properties
      */
     @NotNull

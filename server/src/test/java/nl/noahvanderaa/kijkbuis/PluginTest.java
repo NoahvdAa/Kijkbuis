@@ -58,6 +58,10 @@ class PluginTest {
 
     private static final Path TEST_PLUGIN = Path.of(System.getProperty("kijkbuis.test-plugin"));
     private static final String TEST_PLUGIN_MAIN = "nl.noahvanderaa.kijkbuis.testplugin.TestPlugin";
+    /**
+     * The Kijkbuis version plugins are made for, by its major and minor version, such as 1.0 for 1.0.0-SNAPSHOT
+     */
+    private static final String API_VERSION = KijkbuisApp.version().replaceFirst("^(\\d+\\.\\d+).*", "$1");
     private static final DateTimeFormatter XMLTV_TIME = DateTimeFormatter.ofPattern("yyyyMMddHHmmss Z").withZone(ZoneOffset.UTC);
 
     @TempDir
@@ -75,7 +79,7 @@ class PluginTest {
         Path builtIn = Files.createDirectories(tempDir.resolve("builtin-plugins"));
         Files.copy(TEST_PLUGIN, builtIn.resolve("test-plugin.jar"));
         Files.copy(TEST_PLUGIN, builtIn.resolve("test-plugin2.jar"));
-        writeJar(builtIn.resolve("missing-main.jar"), info("missing_main", "nl.example.Missing", "0.0"));
+        writeJar(builtIn.resolve("missing-main.jar"), info("missing_main", "nl.example.Missing", API_VERSION));
         copyTestPlugin(builtIn.resolve("broken-migration.jar"), "broken_migration", Map.of(
                 "migrations/2026-10-28_13-00_Broken.sql", "CREATE TABLE half_done (id TEXT); INSERT INTO nowhere VALUES (1);"));
         // Not built in, so they're off. The ones that aren't plugins Kijkbuis can load show up all the same.
@@ -83,7 +87,7 @@ class PluginTest {
         copyTestPlugin(plugins.resolve("spare.jar"), "spare", Map.of());
         writeJar(plugins.resolve("no-info.jar"), null);
         writeJar(plugins.resolve("too-new.jar"), info("too_new", TEST_PLUGIN_MAIN, "99.0"));
-        writeJar(plugins.resolve("bad-id.jar"), info("Bad ID", TEST_PLUGIN_MAIN, "0.0"));
+        writeJar(plugins.resolve("bad-id.jar"), info("Bad ID", TEST_PLUGIN_MAIN, API_VERSION));
         Files.writeString(plugins.resolve("not-a-jar.jar"), "Not a jar");
 
         upstream = new MockPlaylistServer();
@@ -167,10 +171,10 @@ class PluginTest {
         plugin.remove("iconUrl");
         plugin.remove("pages");
         assertEquals(JsonParser.parseString("""
-                {"id": "test", "file": "test-plugin.jar", "name": "Test plugin", "version": "1.0.0", "apiVersion": "0.0",
+                {"id": "test", "file": "test-plugin.jar", "name": "Test plugin", "version": "1.0.0", "apiVersion": "%s",
                     "description": "Blocks the channel named Blocked, and writes down what it sees.",
                     "builtIn": true, "running": true, "on": true, "removed": false, "problem": null}
-                """), plugin);
+                """.formatted(API_VERSION)), plugin);
 
         HttpResponse<String> icon = server.get(iconUrl, viewer);
         assertEquals(200, icon.statusCode());
@@ -293,7 +297,7 @@ class PluginTest {
         assertUploadFails(Files.readAllBytes(TEST_PLUGIN), "Test plugin comes with Kijkbuis, so it can't be uploaded");
         assertUploadFails("Not a jar".getBytes(StandardCharsets.UTF_8), "That's not a plugin Kijkbuis can load: it can't be read");
         Path noMain = tempDir.resolve("no-main-source.jar");
-        writeJar(noMain, info("no_main", "nl.example.Missing", "0.0"));
+        writeJar(noMain, info("no_main", "nl.example.Missing", API_VERSION));
         assertUploadFails(Files.readAllBytes(noMain), "That's not a plugin Kijkbuis can load: its main class nl.example.Missing isn't in it");
         assertEquals(403, server.sendBytes("POST", "/api/plugins", viewer, bytes).statusCode());
         assertFalse(Files.exists(plugins.resolve("no_main.jar")));
@@ -740,7 +744,7 @@ class PluginTest {
             for (JarEntry entry : Collections.list(source.entries())) {
                 jar.putNextEntry(new JarEntry(entry.getName()));
                 if (entry.getName().equals(PluginManager.INFO_FILE)) {
-                    jar.write(info(id, TEST_PLUGIN_MAIN, "0.0").getBytes(StandardCharsets.UTF_8));
+                    jar.write(info(id, TEST_PLUGIN_MAIN, API_VERSION).getBytes(StandardCharsets.UTF_8));
                 } else {
                     try (InputStream in = source.getInputStream(entry)) {
                         in.transferTo(jar);

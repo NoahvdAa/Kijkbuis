@@ -34,6 +34,29 @@ jobs:
           name: test-reports
           path: '*/build/reports/tests/'
 
+  publish-api:
+    name: Publish API
+    # Only the API from master is published, and only when the tests pass
+    needs: test
+    if: github.ref == 'refs/heads/master' && github.repository == 'NoahvdAa/Kijkbuis'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Publish the API
+        env:
+          # The credentials for the bytecodespace repository in api/build.gradle.kts
+          ORG_GRADLE_PROJECT_bytecodespaceUsername: ${{ secrets.BYTECODESPACE_USERNAME }}
+          ORG_GRADLE_PROJECT_bytecodespacePassword: ${{ secrets.BYTECODESPACE_PASSWORD }}
+        run: ./gradlew :api:publishMavenPublicationToBytecodespaceRepository
+
   build:
     name: Build
     # Only images whose tests pass are built and pushed
@@ -53,9 +76,30 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Read the version
+        id: version
+        run: |
+          # The version of Kijkbuis, such as 1.0.0-SNAPSHOT
+          echo "kijkbuis=$(grep '^kijkbuisVersion=' gradle.properties | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+          # Image tags can't have slashes, which branches such as feat/audio-only do
+          echo "ref=${GITHUB_REF_NAME//\//-}" >> "$GITHUB_OUTPUT"
       - name: Build Docker image
-        run: docker build -t ghcr.io/noahvdaa/kijkbuis:latest -t ghcr.io/noahvdaa/kijkbuis:${{ github.ref_name }}-${{ github.sha }}-$(date +%s) .
+        run: >-
+          docker build
+          -t ghcr.io/noahvdaa/kijkbuis:latest
+          -t ghcr.io/noahvdaa/kijkbuis:${{ steps.version.outputs.kijkbuis }}
+          -t ghcr.io/noahvdaa/kijkbuis:${{ steps.version.outputs.ref }}-${{ github.sha }}-$(date +%s)
+          .
       - name: Push Docker image
-        run: docker push ghcr.io/noahvdaa/kijkbuis -a
         # Only push if we're on master
         if: github.ref == 'refs/heads/master' && github.repository == 'NoahvdAa/Kijkbuis'
+        run: |
+          version='${{ steps.version.outputs.kijkbuis }}'
+          # Snapshots are replaced with every push, but a released version stays the image it was released as. Pushes
+          # after a release, before the version is bumped, only update the other tags. Like Maven, only -SNAPSHOT in
+          # capitals counts as a snapshot.
+          if [[ "$version" != *-SNAPSHOT ]] && docker manifest inspect "ghcr.io/noahvdaa/kijkbuis:$version" > /dev/null 2>&1; then
+            echo "::warning::ghcr.io/noahvdaa/kijkbuis:$version was released already, so it's left as it is. Bump kijkbuisVersion in gradle.properties after a release."
+            docker rmi "ghcr.io/noahvdaa/kijkbuis:$version"
+          fi
+          docker push ghcr.io/noahvdaa/kijkbuis -a

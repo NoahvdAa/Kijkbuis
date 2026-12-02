@@ -5,5 +5,5 @@
   "version": "${version}",
   "icon": "icon.png",
   "main": "nl.noahvanderaa.kijkbuis.watchhistory.WatchHistoryPlugin",
-  "apiVersion": "0.0"
+  "apiVersion": "${apiVersion}"
 }

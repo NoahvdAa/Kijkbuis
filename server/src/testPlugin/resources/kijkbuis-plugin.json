@@ -5,5 +5,5 @@
   "description": "Blocks the channel named Blocked, and writes down what it sees.",
   "icon": "icon.svg",
   "main": "nl.noahvanderaa.kijkbuis.testplugin.TestPlugin",
-  "apiVersion": "0.0"
+  "apiVersion": "${apiVersion}"
 }

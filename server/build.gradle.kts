@@ -84,6 +84,15 @@ distributions {
     }
 }
 
+tasks.named<ProcessResources>("processTestPluginResources") {
+    // The test plugin is made for this version of Kijkbuis, by its major and minor version
+    val apiVersion = Regex("^\\d+\\.\\d+").find(project.version.toString())!!.value
+    inputs.property("apiVersion", apiVersion)
+    filesMatching("kijkbuis-plugin.json") {
+        expand("apiVersion" to apiVersion)
+    }
+}
+
 val testPluginJar = tasks.register<Jar>("testPluginJar") {
     from(sourceSets["testPlugin"].output)
     archiveFileName = "test-plugin.jar"

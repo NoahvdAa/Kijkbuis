@@ -2,6 +2,7 @@ import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
     `java-library`
+    `maven-publish`
 }
 
 group = "nl.noahvanderaa.kijkbuis"
@@ -25,6 +26,9 @@ java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(25)
     }
+
+    withSourcesJar()
+    withJavadocJar()
 }
 
 tasks.test {
@@ -34,6 +38,29 @@ tasks.test {
         testLogging {
             events("passed", "skipped", "failed")
             exceptionFormat = TestExceptionFormat.FULL
+        }
+    }
+}
+publishing {
+    publications {
+        create<MavenPublication>("maven") {
+            groupId = "nl.noahvanderaa.kijkbuis"
+            artifactId = "kijkbuis-api"
+
+            from(components["java"])
+        }
+    }
+
+    repositories {
+        mavenLocal()
+        maven {
+            name = "bytecodespace"
+
+            val releasesUrl = "https://repo.bytecode.space/repository/maven-releases/"
+            val snapshotsUrl = "https://repo.bytecode.space/repository/maven-snapshots/"
+            url = uri(if (version.toString().endsWith("SNAPSHOT")) snapshotsUrl else releasesUrl)
+
+            credentials(PasswordCredentials::class)
         }
     }
 }

@@ -17,15 +17,24 @@ Plugins run inside Kijkbuis and can do anything it can, so only install plugins 
 
 ## Setting up a project
 
-The API isn't published anywhere yet, so plugins live in this repository for now. Add the project to
-`settings.gradle.kts` and depend on the API like `plugin-watchhistory` does:
+The API is published to `https://repo.bytecode.space/repository/maven-public/` as
+`nl.noahvanderaa.kijkbuis:kijkbuis-api`, with snapshots of the next version (such as `1.0.0-SNAPSHOT`) from every push
+to master. Kijkbuis provides the API when it loads the plugin, so it's only needed to compile:
 
 ```kotlin
+repositories {
+    mavenCentral()
+    maven("https://repo.bytecode.space/repository/maven-public/")
+}
+
+val kijkbuisApi = "1.0.0-SNAPSHOT"
+
 dependencies {
-    // Kijkbuis provides the API when it loads the plugin
-    compileOnly(project(":api"))
+    compileOnly("nl.noahvanderaa.kijkbuis:kijkbuis-api:$kijkbuisApi")
 }
 ```
+
+Plugins in this repository, such as `plugin-watchhistory`, use the API project instead: `compileOnly(project(":api"))`.
 
 ## kijkbuis-plugin.json
 
@@ -39,7 +48,7 @@ Every plugin has a `kijkbuis-plugin.json` in the root of its jar, so in `src/mai
   "description": "Does an example of something.",
   "icon": "icon.svg",
   "main": "com.example.kijkbuis.ExamplePlugin",
-  "apiVersion": "0.0"
+  "apiVersion": "1.0"
 }
 ```
 
@@ -51,7 +60,7 @@ Every plugin has a `kijkbuis-plugin.json` in the root of its jar, so in `src/mai
 | `description` | Optional: what the plugin does, in a sentence or two                                           |
 | `icon`        | Optional: the path of an image in the jar, such as `icon.svg`. Square, and at most 1 MB.       |
 | `main`        | The plugin's main class                                                                        |
-| `apiVersion`  | The Kijkbuis version the plugin is made for, as `major.minor`                                  |
+| `apiVersion`  | The Kijkbuis version the plugin is made for, as `major.minor`, so `1.0` for `1.0.0-SNAPSHOT`   |
 
 Admins see the enabled plugins with their name, version, description and icon on the Plugins page of the admin
 screens. The icon can be a PNG, JPEG, GIF, WebP or SVG. If it can't be used, Kijkbuis logs why and shows the plugin's
@@ -59,6 +68,20 @@ initials instead.
 
 The API and Kijkbuis share a version (see `gradle.properties`). A plugin runs on the Kijkbuis version it's made for,
 and on newer ones with the same major version: only a new major version changes the API in a way that breaks plugins.
+Snapshots count as the version they lead up to, so a plugin made for `1.0` runs on `1.0.0-SNAPSHOT` too.
+
+To keep `apiVersion` in step with the API a plugin is built against, fill it in when the jar is built, like
+`plugin-watchhistory` does: put `"apiVersion": "${apiVersion}"` in the file, and set it in `build.gradle.kts`:
+
+```kotlin
+tasks.processResources {
+    val apiVersion = Regex("^\\d+\\.\\d+").find(kijkbuisApi)!!.value
+    inputs.property("apiVersion", apiVersion)
+    filesMatching("kijkbuis-plugin.json") {
+        expand("apiVersion" to apiVersion)
+    }
+}
+```
 
 Kijkbuis skips jars it can't load and says why in the log, then starts without them.
 
