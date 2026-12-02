@@ -158,7 +158,7 @@ public class KijkbuisApp {
         // Before anything happens, so plugins hear about all of it
         LOGGER.info("Loading plugins...");
         this.pluginManager = new PluginManager(builtInPlugins, configPath.toAbsolutePath().resolveSibling("plugins"), VERSION, safeMode,
-                new PluginStates(this.database), this.eventBus, this.uiRegistry, this.epgManager, this.userManager);
+                new PluginStates(this.database), this.eventBus, this.uiRegistry, this.epgManager, this.channelManager, this.userManager);
         this.pluginManager.enableAll();
 
         LOGGER.info("Discovering identity provider...");

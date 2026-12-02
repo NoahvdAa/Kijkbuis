@@ -1,8 +1,9 @@
 package nl.noahvanderaa.kijkbuis.channel;
 
+import nl.noahvanderaa.kijkbuis.api.channel.Channels;
+import nl.noahvanderaa.kijkbuis.api.user.User;
 import nl.noahvanderaa.kijkbuis.database.Database;
 import nl.noahvanderaa.kijkbuis.playlist.m3u.M3UEntry;
-import nl.noahvanderaa.kijkbuis.user.User;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,7 +21,10 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-public class ChannelManager {
+/**
+ * The channels of every playlist. Plugins get them as {@link Channels}.
+ */
+public class ChannelManager implements Channels {
 
     private static final String SELECT_CHANNELS = "SELECT c.id, c.playlist_id, c.name, c.group_title, c.logo_url, c.stream_url, c.tvg_id, c.epg_channel_override, c.channel_number " +
             "FROM channels c JOIN playlists p ON p.id = c.playlist_id ";
@@ -40,6 +44,15 @@ public class ChannelManager {
     @NotNull
     public List<Channel> channelsVisibleTo(@NotNull User user, @Nullable UUID playlistId) throws SQLException {
         // Every user can see every playlist for now, this is where group-based visibility goes
+        return this.list(playlistId);
+    }
+
+    /**
+     * @param playlistId only list the channels of this playlist, or null for all channels
+     * @return the channels, in playlist order
+     */
+    @NotNull
+    private List<Channel> list(@Nullable UUID playlistId) throws SQLException {
         String sql = SELECT_CHANNELS + (playlistId != null ? "WHERE c.playlist_id = ? " : "") + "ORDER BY p.created_at, p.id, c.position";
         try (Connection connection = this.database.connection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -63,7 +76,7 @@ public class ChannelManager {
     @Nullable
     public Channel findVisibleTo(@NotNull User user, @NotNull UUID id) throws SQLException {
         // Every user can see every playlist for now, this is where group-based visibility goes
-        return this.find(id);
+        return this.findChannel(id);
     }
 
     /**
@@ -82,7 +95,7 @@ public class ChannelManager {
                 return null;
             }
         }
-        return this.find(id);
+        return this.findChannel(id);
     }
 
     /**
@@ -185,8 +198,38 @@ public class ChannelManager {
         return identified;
     }
 
+    @Override
     @Nullable
-    private Channel find(@NotNull UUID id) throws SQLException {
+    public Channel find(@NotNull UUID id) {
+        try {
+            return this.findChannel(id);
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Failed to read the channels", ex);
+        }
+    }
+
+    @Override
+    @NotNull
+    public List<nl.noahvanderaa.kijkbuis.api.channel.Channel> all() {
+        try {
+            return List.copyOf(this.list(null));
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Failed to read the channels", ex);
+        }
+    }
+
+    @Override
+    @NotNull
+    public List<nl.noahvanderaa.kijkbuis.api.channel.Channel> visibleTo(@NotNull User user) {
+        try {
+            return List.copyOf(this.channelsVisibleTo(user, null));
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Failed to read the channels", ex);
+        }
+    }
+
+    @Nullable
+    private Channel findChannel(@NotNull UUID id) throws SQLException {
         try (Connection connection = this.database.connection();
              PreparedStatement statement = connection.prepareStatement(SELECT_CHANNELS + "WHERE c.id = ?")) {
             statement.setString(1, id.toString());

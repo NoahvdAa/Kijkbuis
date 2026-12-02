@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import me.noahvdaa.schemashift.SchemaShift;
+import nl.noahvanderaa.kijkbuis.api.channel.Channels;
 import nl.noahvanderaa.kijkbuis.api.epg.Guide;
 import nl.noahvanderaa.kijkbuis.api.plugin.KijkbuisPlugin;
 import nl.noahvanderaa.kijkbuis.api.plugin.PluginInfo;
@@ -82,6 +83,7 @@ public class PluginManager {
     private final EventBus eventBus;
     private final UiRegistry ui;
     private final Guide guide;
+    private final Channels channels;
     private final Users users;
     /**
      * Decides when plugins' tasks are due, see {@link PluginScheduler}
@@ -104,7 +106,7 @@ public class PluginManager {
      */
     public PluginManager(@Nullable Path builtInDirectory, @NotNull Path directory, @NotNull String kijkbuisVersion, boolean safeMode,
                          @NotNull PluginStates states, @NotNull EventBus eventBus, @NotNull UiRegistry ui, @NotNull Guide guide,
-                         @NotNull Users users) {
+                         @NotNull Channels channels, @NotNull Users users) {
         this.builtInDirectory = builtInDirectory;
         this.directory = directory;
         this.kijkbuisVersion = kijkbuisVersion;
@@ -113,6 +115,7 @@ public class PluginManager {
         this.eventBus = eventBus;
         this.ui = ui;
         this.guide = guide;
+        this.channels = channels;
         this.users = users;
         // Cancelled tasks would otherwise stay in the timer's queue until they would have been due
         this.timer.setRemoveOnCancelPolicy(true);
@@ -377,7 +380,7 @@ public class PluginManager {
             classLoader = new PluginClassLoader(info.id(), jar);
             KijkbuisPlugin instance = instantiate(info, classLoader);
             plugin = new LoadedPlugin(info, readIcon(jar, info, true), classLoader, instance, this.directory.resolve(info.id()), this.eventBus, this.ui,
-                    this.guide, this.users, this.timer);
+                    this.guide, this.channels, this.users, this.timer);
             migrate(plugin, jar);
             instance.onEnable(plugin);
             this.plugins.add(plugin);

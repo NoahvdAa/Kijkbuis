@@ -415,6 +415,8 @@ class PluginTest {
         assertTrue(seen.contains("now on Blocked: Blocked show, next: Blocked later"), seen.toString());
         assertTrue(seen.contains("found viewer (Test user viewer) with [], and null for an unknown ID"), "Plugins can look up users: " + seen);
         assertTrue(seen.contains("everyone: admin, kid, viewer"), "In order of their display names: " + seen);
+        assertTrue(seen.contains("found channel Blocked, and null for an unknown ID"), "Plugins can look up channels: " + seen);
+        assertTrue(seen.contains("channels: Live, Blocked, 2 for viewer"), "In the order of the playlist: " + seen);
         assertFalse(seen.stream().anyMatch((line) -> line.startsWith("started ") && line.endsWith(" Blocked")), "It never started");
     }
 

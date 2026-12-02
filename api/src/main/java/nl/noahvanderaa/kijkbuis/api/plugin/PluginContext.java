@@ -1,5 +1,6 @@
 package nl.noahvanderaa.kijkbuis.api.plugin;
 
+import nl.noahvanderaa.kijkbuis.api.channel.Channels;
 import nl.noahvanderaa.kijkbuis.api.epg.Guide;
 import nl.noahvanderaa.kijkbuis.api.event.EventManager;
 import nl.noahvanderaa.kijkbuis.api.scheduler.Scheduler;
@@ -45,6 +46,13 @@ public interface PluginContext {
      */
     @NotNull
     Guide guide();
+
+    /**
+     * @return the channels of every playlist, such as to show a list of them, or to find the channels whose IDs the
+     * plugin stored
+     */
+    @NotNull
+    Channels channels();
 
     /**
      * @return everyone who ever logged in, such as to find the users whose IDs the plugin stored

@@ -1,5 +1,6 @@
 package nl.noahvanderaa.kijkbuis.testplugin;
 
+import nl.noahvanderaa.kijkbuis.api.channel.Channel;
 import nl.noahvanderaa.kijkbuis.api.epg.Programme;
 import nl.noahvanderaa.kijkbuis.api.event.EventHandler;
 import nl.noahvanderaa.kijkbuis.api.event.EventPriority;
@@ -170,6 +171,12 @@ public class TestPlugin implements KijkbuisPlugin, Listener, Supplier<List<Strin
         this.seen.add("found " + (found != null ? found.username() + " (" + found.displayName() + ") with " + found.privileges() : "nobody")
                 + ", and " + this.context.users().find(UUID.randomUUID()) + " for an unknown ID");
         this.seen.add("everyone: " + this.context.users().all().stream().map(User::username).collect(Collectors.joining(", ")));
+
+        Channel channel = this.context.channels().find(event.channel().id());
+        this.seen.add("found channel " + (channel != null ? channel.name() : "nothing") + ", and " + this.context.channels().find(UUID.randomUUID())
+                + " for an unknown ID");
+        this.seen.add("channels: " + this.context.channels().all().stream().map(Channel::name).collect(Collectors.joining(", "))
+                + ", " + this.context.channels().visibleTo(event.user()).size() + " for " + event.user().username());
     }
 
     @EventHandler

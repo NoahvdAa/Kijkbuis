@@ -1,6 +1,7 @@
 package nl.noahvanderaa.kijkbuis.plugin;
 
 import com.zaxxer.hikari.HikariDataSource;
+import nl.noahvanderaa.kijkbuis.api.channel.Channels;
 import nl.noahvanderaa.kijkbuis.api.epg.Guide;
 import nl.noahvanderaa.kijkbuis.api.event.EventManager;
 import nl.noahvanderaa.kijkbuis.api.event.Listener;
@@ -52,6 +53,7 @@ public final class LoadedPlugin implements PluginContext {
     private final KijkbuisPlugin instance;
     private final Path directory;
     private final Guide guide;
+    private final Channels channels;
     private final Users users;
     private final System.Logger logger;
     private final EventManager events;
@@ -69,14 +71,15 @@ public final class LoadedPlugin implements PluginContext {
      * @param timer     the timer of the plugin's scheduler, which all plugins share
      */
     LoadedPlugin(@NotNull PluginInfo info, @Nullable Icon icon, @NotNull PluginClassLoader classLoader, @NotNull KijkbuisPlugin instance,
-                 @NotNull Path directory, @NotNull EventBus eventBus, @NotNull UiRegistry ui, @NotNull Guide guide, @NotNull Users users,
-                 @NotNull ScheduledExecutorService timer) {
+                 @NotNull Path directory, @NotNull EventBus eventBus, @NotNull UiRegistry ui, @NotNull Guide guide, @NotNull Channels channels,
+                 @NotNull Users users, @NotNull ScheduledExecutorService timer) {
         this.info = info;
         this.icon = icon;
         this.classLoader = classLoader;
         this.instance = instance;
         this.directory = directory;
         this.guide = guide;
+        this.channels = channels;
         this.users = users;
         this.logger = System.getLogger(info.name());
         this.events = new EventManager() {
@@ -178,6 +181,12 @@ public final class LoadedPlugin implements PluginContext {
     @NotNull
     public Guide guide() {
         return this.guide;
+    }
+
+    @Override
+    @NotNull
+    public Channels channels() {
+        return this.channels;
     }
 
     @Override

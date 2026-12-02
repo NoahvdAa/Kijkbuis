@@ -259,6 +259,26 @@ List<Programme> programmes = context.guide().programmes(stream.channel(), stream
 Kijkbuis keeps programmes for up to two weeks ahead, and for 12 hours after they ended. `next` is only looked for in
 the next 12 hours. The image URLs come straight from the EPG, so browsers may not be able to reach them.
 
+## Channels
+
+`context.channels()` has the channels of every playlist:
+
+```java
+// Null if there's no such channel, such as when its playlist left it out since
+Channel channel = context.channels().find(channelId);
+
+// Every channel, in the order of the channel list
+List<Channel> channels = context.channels().all();
+
+// The channels a user can watch, for what they see, such as a list on a page for viewers
+List<Channel> theirs = context.channels().visibleTo(viewer);
+```
+
+- A channel keeps its ID when its playlist is refreshed, so a plugin can store it, and give it to a `WatchButton`.
+- For now everyone can watch every channel, so `visibleTo` gives the same as `all`. Use it for what users see anyway,
+  so plugins keep showing only what users can watch once that changes.
+- All of these read Kijkbuis' database, and throw an `IllegalStateException` if that fails.
+
 ## Users
 
 Events and pages hand plugins the users involved, but a plugin that stores user IDs can look them up again with
