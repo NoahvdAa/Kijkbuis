@@ -37,7 +37,10 @@ import nl.noahvanderaa.kijkbuis.http.handler.playlist.ListPlaylistsHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.playlist.RefreshPlaylistHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.playlist.UpdatePlaylistHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.plugin.GetPluginIconHandler;
+import nl.noahvanderaa.kijkbuis.http.handler.plugin.DeletePluginHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.plugin.ListPluginsHandler;
+import nl.noahvanderaa.kijkbuis.http.handler.plugin.UpdatePluginHandler;
+import nl.noahvanderaa.kijkbuis.http.handler.plugin.UploadPluginHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.stream.GetStreamFileHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.stream.ListProfilesHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.stream.ListStreamsHandler;
@@ -54,6 +57,7 @@ import nl.noahvanderaa.kijkbuis.net.UpstreamClient;
 import nl.noahvanderaa.kijkbuis.playlist.PlaylistManager;
 import nl.noahvanderaa.kijkbuis.plugin.EventBus;
 import nl.noahvanderaa.kijkbuis.plugin.PluginManager;
+import nl.noahvanderaa.kijkbuis.plugin.PluginStates;
 import nl.noahvanderaa.kijkbuis.plugin.UiRegistry;
 import nl.noahvanderaa.kijkbuis.stream.StreamManager;
 import nl.noahvanderaa.kijkbuis.task.CleanupExpiredSessionsTask;
@@ -64,11 +68,13 @@ import nl.noahvanderaa.kijkbuis.user.UserManager;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -103,14 +109,37 @@ public class KijkbuisApp {
         // Child processes outlive the JVM, so make sure ffmpeg gets stopped
         Runtime.getRuntime().addShutdownHook(new Thread(app::stop, "Kijkbuis shutdown"));
         try {
-            app.start(Path.of(args.length > 0 ? args[0] : "kijkbuis.toml"));
+            app.start(Path.of(args.length > 0 ? args[0] : "kijkbuis.toml"), builtInPluginsDirectory(),
+                    Boolean.parseBoolean(System.getenv("KIJKBUIS_SAFE_MODE")));
         } catch (Exception ex) {
             LOGGER.error("Kijkbuis failed to start", ex);
             System.exit(1);
         }
     }
 
-    void start(@NotNull Path configPath) throws Exception {
+    /**
+     * @return the directory with the plugins that come with Kijkbuis: builtin-plugins in the directory it's installed in,
+     * next to the lib directory with its jars. Null when it isn't run from an installation, such as from an IDE.
+     */
+    @Nullable
+    static Path builtInPluginsDirectory() {
+        try {
+            Path code = Path.of(KijkbuisApp.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            Path lib = code.getParent();
+            if (Files.isRegularFile(code) && lib != null && lib.getFileName().toString().equals("lib") && lib.getParent() != null) {
+                return lib.getParent().resolve("builtin-plugins");
+            }
+        } catch (URISyntaxException | SecurityException | NullPointerException ex) {
+            LOGGER.warn("Can't tell where Kijkbuis is installed, so it starts without built-in plugins", ex);
+        }
+        return null;
+    }
+
+    /**
+     * @param builtInPlugins the directory with the plugins that come with Kijkbuis, or null if there's none
+     * @param safeMode       whether to start without any plugins, for when one keeps Kijkbuis from working
+     */
+    void start(@NotNull Path configPath, @Nullable Path builtInPlugins, boolean safeMode) throws Exception {
         LOGGER.info("This program is licensed under the GNU GPLv3 and comes with ABSOLUTELY NO WARRANTY. See LICENSE for more details.");
         LOGGER.info("Kijkbuis {} is getting ready...", VERSION);
 
@@ -128,8 +157,8 @@ public class KijkbuisApp {
 
         // Before anything happens, so plugins hear about all of it
         LOGGER.info("Loading plugins...");
-        this.pluginManager = new PluginManager(configPath.toAbsolutePath().resolveSibling("plugins"), VERSION, this.eventBus, this.uiRegistry,
-                this.epgManager, this.userManager);
+        this.pluginManager = new PluginManager(builtInPlugins, configPath.toAbsolutePath().resolveSibling("plugins"), VERSION, safeMode,
+                new PluginStates(this.database), this.eventBus, this.uiRegistry, this.epgManager, this.userManager);
         this.pluginManager.enableAll();
 
         LOGGER.info("Discovering identity provider...");
@@ -169,6 +198,9 @@ public class KijkbuisApp {
                 .delete("/api/users/{user}/sessions", new SignOutUserHandler(this))
                 .get("/api/ui/{slot}", new ListSectionsHandler(this))
                 .get("/api/plugins", new ListPluginsHandler(this))
+                .post("/api/plugins", new UploadPluginHandler(this))
+                .add(Methods.PATCH, "/api/plugins/{plugin}", new UpdatePluginHandler(this))
+                .delete("/api/plugins/{plugin}", new DeletePluginHandler(this))
                 .get("/api/plugins/{plugin}/icon", new GetPluginIconHandler(this))
                 .get("/api/plugins/{plugin}/pages/{page}", new GetPluginPageHandler(this, UiRegistry.Area.ADMIN))
                 .get("/api/plugins/{plugin}/pages/{page}/{subPage}", new GetPluginPageHandler(this, UiRegistry.Area.ADMIN))

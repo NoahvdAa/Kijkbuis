@@ -238,16 +238,38 @@ export type PluginInput = { name: string, label: string, help: string | null } &
 /** Days such as 2026-10-30, the last one included */
 export type PluginDateRange = { from: string, to: string };
 
-/** A plugin that's enabled, as admins see it */
+/** Every plugin Kijkbuis found and every one that's running, as admins see them */
+export type PluginList = {
+    plugins: PluginDetails[]
+    /** Whether the config lets admins upload plugins */
+    uploadsAllowed: boolean
+    /** Whether Kijkbuis started without any plugins */
+    safeMode: boolean
+};
+
+/** A plugin, as admins see it */
 export type PluginDetails = {
-    id: string
+    /** What it's turned on or off by, or null if it can't be, such as when its jar isn't a plugin */
+    id: string | null
+    /** Its jar, or null if it was deleted while it's running */
+    file: string | null
+    /** The jar's name if it doesn't have one */
     name: string
-    version: string
+    version: string | null
     description: string | null
     /** The Kijkbuis version it's made for */
-    apiVersion: string
+    apiVersion: string | null
     iconUrl: string | null
-    /** The pages it adds to the admin screens */
+    /** Whether it comes with Kijkbuis, so it can't be deleted */
+    builtIn: boolean
+    running: boolean
+    /** Whether it starts when Kijkbuis starts again */
+    on: boolean
+    /** Whether it was deleted while it's running, so it stops when Kijkbuis does */
+    removed: boolean
+    /** Why it can't start, or didn't, such as that it's made for another version */
+    problem: string | null
+    /** The pages it adds to the admin screens, while it's running */
     pages: { id: string, title: string, subPages: { id: string, title: string }[] }[]
 };
 

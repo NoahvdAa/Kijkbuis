@@ -2,7 +2,7 @@ import {createFileRoute, Link, Outlet, redirect, useRouterState} from '@tanstack
 import {Fragment} from 'react';
 import {api} from '#/lib/api';
 import {hasPrivilege} from '#/lib/auth';
-import type {PluginDetails} from '#/lib/types';
+import type {PluginList} from '#/lib/types';
 import {MenuError, MenuScreen} from '#/components/MenuScreen';
 
 /**
@@ -15,7 +15,8 @@ export const Route = createFileRoute('/_app/admin')({
         }
     },
     // For the pages plugins add to the menu. Without them, the rest of the admin screens still work.
-    loader: () => api<PluginDetails[]>('/api/plugins').catch(() => []),
+    // Only running plugins have pages
+    loader: () => api<PluginList>('/api/plugins').then((list) => list.plugins.filter((plugin) => plugin.running)).catch(() => []),
     component: AdminLayout,
     errorComponent: MenuError,
 });
@@ -39,15 +40,15 @@ function AdminLayout() {
                 <Link to="/admin/users" className={linkClassName} activeProps={activeProps}>Users</Link>
                 <Link to="/admin/plugins" activeOptions={{exact: true}} className={linkClassName}
                       activeProps={activeProps}>Plugins</Link>
-                {plugins.flatMap((plugin) => plugin.pages.map((page) => {
+                {plugins.flatMap(({id, pages}) => id === null ? [] : pages.map((page) => {
                     // Sub-pages only show while the page or one of them is open
-                    const path = `/admin/plugins/${plugin.id}/${page.id}`;
+                    const path = `/admin/plugins/${id}/${page.id}`;
                     const open = pathname === path || pathname.startsWith(`${path}/`);
-                    return <Fragment key={`${plugin.id}/${page.id}`}>
+                    return <Fragment key={`${id}/${page.id}`}>
                         {/* Exact, so it isn't active on its sub-pages, but whatever is filled in in the page's filters doesn't matter */}
                         <Link
                             to="/admin/plugins/$plugin/$page"
-                            params={{plugin: plugin.id, page: page.id}}
+                            params={{plugin: id, page: page.id}}
                             activeOptions={{exact: true, includeSearch: false}}
                             className={`${linkClassName} ${open ? 'text-fg!' : ''}`}
                             activeProps={activeProps}
@@ -57,7 +58,7 @@ function AdminLayout() {
                         {open && page.subPages.map((subPage) => <Link
                             key={subPage.id}
                             to="/admin/plugins/$plugin/$page/$subPage"
-                            params={{plugin: plugin.id, page: page.id, subPage: subPage.id}}
+                            params={{plugin: id, page: page.id, subPage: subPage.id}}
                             className={`${linkClassName} md:pl-7`}
                             activeProps={activeProps}
                         >

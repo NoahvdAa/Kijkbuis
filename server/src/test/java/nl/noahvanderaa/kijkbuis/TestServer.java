@@ -65,6 +65,18 @@ final class TestServer implements AutoCloseable {
      */
     @NotNull
     static TestServer start(@NotNull Path dir, @NotNull String serverConfig, @NotNull String extraConfig) throws Exception {
+        return start(dir, serverConfig, extraConfig, false);
+    }
+
+    /**
+     * @param dir          the directory to keep the config and database in, with the plugins that come with Kijkbuis in
+     *                     its builtin-plugins directory
+     * @param serverConfig TOML to add to the [server] section
+     * @param extraConfig  TOML to add to the end of the config
+     * @param safeMode     whether to start without any plugins
+     */
+    @NotNull
+    static TestServer start(@NotNull Path dir, @NotNull String serverConfig, @NotNull String extraConfig, boolean safeMode) throws Exception {
         MockOidcProvider idp = new MockOidcProvider(freePort());
 
         int port = freePort();
@@ -93,7 +105,7 @@ final class TestServer implements AutoCloseable {
                 """.formatted(port, baseUrl, serverConfig, dir.resolve("kijkbuis.db"), idp.issuer(), MockOidcProvider.CLIENT_ID, MockOidcProvider.CLIENT_SECRET) + extraConfig);
 
         KijkbuisApp app = new KijkbuisApp();
-        app.start(config);
+        app.start(config, dir.resolve("builtin-plugins"), safeMode);
         return new TestServer(idp, app, baseUrl);
     }
 
@@ -169,6 +181,18 @@ final class TestServer implements AutoCloseable {
         }
         if (jsonBody != null) {
             request.header("Content-Type", "application/json");
+        }
+        return HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /**
+     * Sends a request with a body that isn't JSON, such as a plugin's jar.
+     */
+    @NotNull
+    HttpResponse<String> sendBytes(@NotNull String method, @NotNull String url, @Nullable String cookie, byte @NotNull [] body) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(this.baseUrl + url)).method(method, HttpRequest.BodyPublishers.ofByteArray(body));
+        if (cookie != null) {
+            request.header("Cookie", cookie);
         }
         return HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }

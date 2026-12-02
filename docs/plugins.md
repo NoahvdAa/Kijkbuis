@@ -1,8 +1,17 @@
 # Writing Kijkbuis plugins
 
-Plugins add features to Kijkbuis without changing Kijkbuis itself. A plugin is a jar in the `plugins` directory next
-to the config (`/data/plugins` in Docker), which Kijkbuis loads when it starts. Restart Kijkbuis after adding,
-updating or removing one.
+Plugins add features to Kijkbuis without changing Kijkbuis itself. A plugin is a jar, which Kijkbuis loads when it
+starts, if it's on.
+
+- Built-in plugins come with Kijkbuis, in the `builtin-plugins` directory of the installation (`/app/builtin-plugins`
+  in Docker). They're on to begin with, and can be turned off, but not deleted.
+- Other plugins go in the `plugins` directory next to the config (`/data/plugins` in Docker). They're off to begin
+  with. If the config allows it (`plugins.allow-uploads`), admins can also upload them on the admin screens.
+- Admins turn plugins on and off on the admin screens, under Plugins. That lists every jar Kijkbuis found, with what's
+  wrong with the ones it can't load.
+- Turning a plugin on or off, and adding, updating or deleting one, takes effect when Kijkbuis restarts.
+- If a plugin keeps Kijkbuis from working, start it with the environment variable `KIJKBUIS_SAFE_MODE=true`. It then
+  starts no plugins at all, so you can turn the culprit off.
 
 Plugins run inside Kijkbuis and can do anything it can, so only install plugins you trust.
 

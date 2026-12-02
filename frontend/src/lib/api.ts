@@ -19,8 +19,8 @@ export function errorMessage(error: unknown): string {
     return error instanceof ApiError ? error.message : 'Kijkbuis can\'t be reached right now.';
 }
 
-type ApiOptions = Omit<RequestInit, 'body'> & {
-    /** Sent as the JSON request body */
+type ApiOptions = RequestInit & {
+    /** Sent as the JSON request body, in place of body */
     json?: unknown
 };
 
@@ -30,11 +30,11 @@ type ApiOptions = Omit<RequestInit, 'body'> & {
  * @throws ApiError if the backend responds with an error
  * @throws TypeError if the backend can't be reached
  */
-export async function api<T>(path: string, {json, headers, ...options}: ApiOptions = {}): Promise<T> {
+export async function api<T>(path: string, {json, headers, body, ...options}: ApiOptions = {}): Promise<T> {
     const response = await fetch(path, {
         ...options,
         headers: json !== undefined ? {'Content-Type': 'application/json', ...headers} : headers,
-        body: json !== undefined ? JSON.stringify(json) : undefined,
+        body: json !== undefined ? JSON.stringify(json) : body,
     });
 
     if (response.status === 401 && path !== '/api/me') {

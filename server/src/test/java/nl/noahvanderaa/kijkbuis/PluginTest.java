@@ -35,6 +35,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -50,7 +51,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Loads the plugin in src/testPlugin like Kijkbuis loads any plugin, next to jars that aren't plugins it can load.
+ * Loads the plugin in src/testPlugin like Kijkbuis loads any plugin that comes with it, next to jars that aren't plugins
+ * it can load, and plugins that are off.
  */
 class PluginTest {
 
@@ -69,17 +71,20 @@ class PluginTest {
 
     @BeforeAll
     static void startServers() throws Exception {
+        // Built in, so they're on. Kijkbuis skips all but the first, but still starts.
+        Path builtIn = Files.createDirectories(tempDir.resolve("builtin-plugins"));
+        Files.copy(TEST_PLUGIN, builtIn.resolve("test-plugin.jar"));
+        Files.copy(TEST_PLUGIN, builtIn.resolve("test-plugin2.jar"));
+        writeJar(builtIn.resolve("missing-main.jar"), info("missing_main", "nl.example.Missing", "0.0"));
+        copyTestPlugin(builtIn.resolve("broken-migration.jar"), "broken_migration", Map.of(
+                "migrations/2026-10-28_13-00_Broken.sql", "CREATE TABLE half_done (id TEXT); INSERT INTO nowhere VALUES (1);"));
+        // Not built in, so they're off. The ones that aren't plugins Kijkbuis can load show up all the same.
         Path plugins = Files.createDirectories(tempDir.resolve("plugins"));
-        Files.copy(TEST_PLUGIN, plugins.resolve("test-plugin.jar"));
-        // Kijkbuis skips all of these, but still starts
-        Files.copy(TEST_PLUGIN, plugins.resolve("test-plugin-again.jar"));
+        copyTestPlugin(plugins.resolve("spare.jar"), "spare", Map.of());
         writeJar(plugins.resolve("no-info.jar"), null);
         writeJar(plugins.resolve("too-new.jar"), info("too_new", TEST_PLUGIN_MAIN, "99.0"));
-        writeJar(plugins.resolve("missing-main.jar"), info("missing_main", "nl.example.Missing", "0.0"));
         writeJar(plugins.resolve("bad-id.jar"), info("Bad ID", TEST_PLUGIN_MAIN, "0.0"));
         Files.writeString(plugins.resolve("not-a-jar.jar"), "Not a jar");
-        copyTestPlugin(plugins.resolve("broken-migration.jar"), "broken_migration", Map.of(
-                "migrations/2026-10-28_13-00_Broken.sql", "CREATE TABLE half_done (id TEXT); INSERT INTO nowhere VALUES (1);"));
 
         upstream = new MockPlaylistServer();
         upstream.serve("/channels.m3u", 200, """
@@ -99,7 +104,10 @@ class PluginTest {
                 """.formatted(XMLTV_TIME.format(now.minus(Duration.ofHours(1))), XMLTV_TIME.format(now.plus(Duration.ofHours(1))),
                 XMLTV_TIME.format(now.plus(Duration.ofHours(2)))));
 
-        server = TestServer.start(tempDir);
+        server = TestServer.start(tempDir, """
+                [plugins]
+                allow-uploads = true
+                """);
         admin = server.login("admin-1", "admin", List.of("admins"));
         viewer = server.login("viewer-1", "viewer", List.of());
         kid = server.login("kid-1", "kid", List.of("kids"));
@@ -128,19 +136,40 @@ class PluginTest {
     }
 
     @Test
-    void adminsSeeTheEnabledPlugins() throws Exception {
+    void adminsSeeEveryPluginKijkbuisFound() throws Exception {
         assertEquals(403, server.get("/api/plugins", viewer).statusCode());
 
-        JsonArray plugins = json(server.get("/api/plugins", admin)).getAsJsonArray();
-        assertEquals(1, plugins.size());
-        JsonObject plugin = plugins.get(0).getAsJsonObject();
+        JsonObject list = json(server.get("/api/plugins", admin)).getAsJsonObject();
+        assertTrue(list.get("uploadsAllowed").getAsBoolean());
+        assertFalse(list.get("safeMode").getAsBoolean());
+        Map<String, JsonObject> plugins = new LinkedHashMap<>();
+        for (JsonElement element : list.getAsJsonArray("plugins")) {
+            plugins.put(element.getAsJsonObject().get("file").getAsString(), element.getAsJsonObject());
+        }
+        assertEquals(List.of("broken-migration.jar", "missing-main.jar", "test-plugin.jar", "test-plugin2.jar",
+                "bad-id.jar", "no-info.jar", "not-a-jar.jar", "spare.jar", "too-new.jar"), List.copyOf(plugins.keySet()), "Built-in plugins first");
+
+        // ID, whether it's running, whether it's on, and what's wrong with it
+        assertEquals(List.of("broken_migration", "false", "true", "it failed to start"), status(plugins.get("broken-migration.jar")));
+        assertEquals(List.of("missing_main", "false", "true", "its main class nl.example.Missing doesn't exist"), status(plugins.get("missing-main.jar")));
+        assertEquals(List.of("test", "true", "true", ""), status(plugins.get("test-plugin.jar")));
+        assertEquals(List.of("", "false", "false", "a plugin with ID test is there already"), status(plugins.get("test-plugin2.jar")));
+        assertEquals(List.of("", "false", "false", "its ID must be lowercase letters"), status(plugins.get("bad-id.jar")));
+        assertEquals(List.of("", "false", "false", "it has no kijkbuis-plugin.json"), status(plugins.get("no-info.jar")));
+        assertEquals("no-info.jar", plugins.get("no-info.jar").get("name").getAsString(), "Without a name, it's the jar's");
+        assertEquals(List.of("", "false", "false", "it can't be read"), status(plugins.get("not-a-jar.jar")));
+        assertEquals(List.of("spare", "false", "false", ""), status(plugins.get("spare.jar")), "Plugins that aren't built in are off to begin with");
+        assertEquals(List.of("too_new", "false", "false", "it's made for Kijkbuis 99.0"), status(plugins.get("too-new.jar")));
+
+        JsonObject plugin = plugins.get("test-plugin.jar");
         String iconUrl = plugin.get("iconUrl").getAsString();
         assertTrue(iconUrl.startsWith("/api/plugins/test/icon?v="), iconUrl);
         plugin.remove("iconUrl");
         plugin.remove("pages");
         assertEquals(JsonParser.parseString("""
-                {"id": "test", "name": "Test plugin", "version": "1.0.0", "apiVersion": "0.0",
-                    "description": "Blocks the channel named Blocked, and writes down what it sees."}
+                {"id": "test", "file": "test-plugin.jar", "name": "Test plugin", "version": "1.0.0", "apiVersion": "0.0",
+                    "description": "Blocks the channel named Blocked, and writes down what it sees.",
+                    "builtIn": true, "running": true, "on": true, "removed": false, "problem": null}
                 """), plugin);
 
         HttpResponse<String> icon = server.get(iconUrl, viewer);
@@ -154,7 +183,7 @@ class PluginTest {
 
     @Test
     void pluginsAddPagesForAdmins() throws Exception {
-        JsonArray pages = json(server.get("/api/plugins", admin)).getAsJsonArray().get(0).getAsJsonObject().getAsJsonArray("pages");
+        JsonArray pages = plugin("test").getAsJsonArray("pages");
         assertEquals(JsonParser.parseString("""
                 [{"id": "lookup", "title": "Lookup", "subPages": [{"id": "details", "title": "Details"}]},
                     {"id": "broken", "title": "Broken", "subPages": []}]
@@ -223,6 +252,102 @@ class PluginTest {
         assertEquals(403, server.get("/api/plugins/test/pages/lookup/details", viewer).statusCode());
         assertEquals(404, server.get("/api/plugins/test/pages/lookup/missing", admin).statusCode());
         assertEquals(404, server.get("/api/plugins/test/pages/broken/details", admin).statusCode(), "Sub-pages belong to one page");
+    }
+
+    @Test
+    void adminsTurnPluginsOnAndOffForWhenKijkbuisStartsAgain() throws Exception {
+        JsonObject spare = json(server.send("PATCH", "/api/plugins/spare", admin, "{\"on\": true}")).getAsJsonObject();
+        assertTrue(spare.get("on").getAsBoolean());
+        assertFalse(spare.get("running").getAsBoolean(), "It starts when Kijkbuis does");
+        JsonObject test = json(server.send("PATCH", "/api/plugins/test", admin, "{\"on\": false}")).getAsJsonObject();
+        assertFalse(test.get("on").getAsBoolean(), "Built-in plugins can be turned off too");
+        assertTrue(test.get("running").getAsBoolean(), "It stops when Kijkbuis does");
+        assertTrue(plugin("spare").get("on").getAsBoolean());
+
+        assertEquals(200, server.send("PATCH", "/api/plugins/spare", admin, "{\"on\": false}").statusCode());
+        assertEquals(200, server.send("PATCH", "/api/plugins/test", admin, "{\"on\": true}").statusCode());
+        assertEquals(400, server.send("PATCH", "/api/plugins/spare", admin, "{\"on\": \"yes\"}").statusCode());
+        assertEquals(404, server.send("PATCH", "/api/plugins/nobody", admin, "{\"on\": true}").statusCode());
+        assertEquals(403, server.send("PATCH", "/api/plugins/spare", viewer, "{\"on\": true}").statusCode());
+    }
+
+    @Test
+    void adminsUploadAndDeletePlugins() throws Exception {
+        Path jar = tempDir.resolve("uploaded-source.jar");
+        copyTestPlugin(jar, "uploaded", Map.of());
+        byte[] bytes = Files.readAllBytes(jar);
+        HttpResponse<String> response = server.sendBytes("POST", "/api/plugins", admin, bytes);
+        assertEquals(201, response.statusCode(), response.body());
+        JsonObject uploaded = json(response).getAsJsonObject();
+        assertEquals("uploaded.jar", uploaded.get("file").getAsString());
+        assertFalse(uploaded.get("on").getAsBoolean(), "Uploaded plugins are off until an admin turns them on");
+        assertFalse(uploaded.get("builtIn").getAsBoolean());
+
+        // Uploading it again replaces it, whatever its jar is called
+        Path plugins = tempDir.resolve("plugins");
+        Files.move(plugins.resolve("uploaded.jar"), plugins.resolve("older-version.jar"));
+        assertEquals(201, server.sendBytes("POST", "/api/plugins", admin, bytes).statusCode());
+        assertTrue(Files.exists(plugins.resolve("uploaded.jar")));
+        assertFalse(Files.exists(plugins.resolve("older-version.jar")));
+
+        assertUploadFails(Files.readAllBytes(TEST_PLUGIN), "Test plugin comes with Kijkbuis, so it can't be uploaded");
+        assertUploadFails("Not a jar".getBytes(StandardCharsets.UTF_8), "That's not a plugin Kijkbuis can load: it can't be read");
+        Path noMain = tempDir.resolve("no-main-source.jar");
+        writeJar(noMain, info("no_main", "nl.example.Missing", "0.0"));
+        assertUploadFails(Files.readAllBytes(noMain), "That's not a plugin Kijkbuis can load: its main class nl.example.Missing isn't in it");
+        assertEquals(403, server.sendBytes("POST", "/api/plugins", viewer, bytes).statusCode());
+        assertFalse(Files.exists(plugins.resolve("no_main.jar")));
+
+        HttpResponse<String> builtIn = server.send("DELETE", "/api/plugins/test", admin, null);
+        assertEquals(409, builtIn.statusCode());
+        assertEquals("Test plugin comes with Kijkbuis, so it can only be turned off", json(builtIn).getAsJsonObject().get("error").getAsString());
+        assertEquals(403, server.send("DELETE", "/api/plugins/uploaded", viewer, null).statusCode());
+
+        // Its data only goes when that's asked for too
+        Files.createDirectories(plugins.resolve("uploaded"));
+        Files.writeString(plugins.resolve("uploaded/data.txt"), "Data");
+        assertEquals(204, server.send("DELETE", "/api/plugins/uploaded?data=true", admin, null).statusCode());
+        assertFalse(Files.exists(plugins.resolve("uploaded.jar")));
+        assertFalse(Files.exists(plugins.resolve("uploaded")));
+        assertEquals(404, server.send("DELETE", "/api/plugins/uploaded", admin, null).statusCode());
+    }
+
+    @Test
+    void choicesTakeEffectWhenKijkbuisStartsAgain(@TempDir Path dir) throws Exception {
+        Files.copy(TEST_PLUGIN, Files.createDirectories(dir.resolve("builtin-plugins")).resolve("test-plugin.jar"));
+        copyTestPlugin(Files.createDirectories(dir.resolve("plugins")).resolve("spare.jar"), "spare", Map.of());
+
+        try (TestServer first = TestServer.start(dir)) {
+            assertEquals(List.of("test"), running(first));
+            String session = first.login("admin-1", "admin", List.of("admins"));
+            assertEquals(403, first.sendBytes("POST", "/api/plugins", session, Files.readAllBytes(TEST_PLUGIN)).statusCode(),
+                    "Uploads are off unless the config allows them");
+            assertFalse(json(first.get("/api/plugins", session)).getAsJsonObject().get("uploadsAllowed").getAsBoolean());
+            assertEquals(200, first.send("PATCH", "/api/plugins/spare", session, "{\"on\": true}").statusCode());
+            assertEquals(200, first.send("PATCH", "/api/plugins/test", session, "{\"on\": false}").statusCode());
+            assertEquals(List.of("test"), running(first), "Nothing changes until Kijkbuis starts again");
+        }
+
+        try (TestServer second = TestServer.start(dir)) {
+            assertEquals(List.of("spare"), running(second));
+            String session = second.login("admin-1", "admin", List.of("admins"));
+            HttpResponse<String> data = second.send("DELETE", "/api/plugins/spare?data=true", session, null);
+            assertEquals(409, data.statusCode(), "Its data can't go while it's running");
+            assertEquals(204, second.send("DELETE", "/api/plugins/spare", session, null).statusCode());
+            JsonObject spare = json(second.get("/api/plugins", session)).getAsJsonObject().getAsJsonArray("plugins").asList().stream()
+                    .map(JsonElement::getAsJsonObject)
+                    .filter((plugin) -> plugin.get("id").getAsString().equals("spare"))
+                    .findFirst().orElseThrow();
+            assertTrue(spare.get("running").getAsBoolean(), "It runs until Kijkbuis stops");
+            assertTrue(spare.get("removed").getAsBoolean());
+            assertTrue(spare.get("file").isJsonNull());
+        }
+
+        try (TestServer safe = TestServer.start(dir, "", "", true)) {
+            assertEquals(List.of(), running(safe), "Safe mode starts no plugins, not even built-in ones that are on");
+            String session = safe.login("admin-1", "admin", List.of("admins"));
+            assertTrue(json(safe.get("/api/plugins", session)).getAsJsonObject().get("safeMode").getAsBoolean());
+        }
     }
 
     @Test
@@ -423,8 +548,9 @@ class PluginTest {
 
     @Test
     void keepsPluginDataAcrossRestarts(@TempDir Path dir) throws Exception {
-        Files.createDirectories(dir.resolve("plugins"));
-        Files.copy(TEST_PLUGIN, dir.resolve("plugins/test-plugin.jar"));
+        // Built in, so it's on
+        Files.createDirectories(dir.resolve("builtin-plugins"));
+        Files.copy(TEST_PLUGIN, dir.resolve("builtin-plugins/test-plugin.jar"));
         try (TestServer first = TestServer.start(dir);
              Connection connection = first.app().pluginManager().plugins().getFirst().database().getConnection();
              Statement statement = connection.createStatement()) {
@@ -443,8 +569,9 @@ class PluginTest {
 
     @Test
     void disablesPluginsWhenKijkbuisStops(@TempDir Path dir) throws Exception {
-        Files.createDirectories(dir.resolve("plugins"));
-        Files.copy(TEST_PLUGIN, dir.resolve("plugins/test-plugin.jar"));
+        // Built in, so it's on
+        Files.createDirectories(dir.resolve("builtin-plugins"));
+        Files.copy(TEST_PLUGIN, dir.resolve("builtin-plugins/test-plugin.jar"));
         LoadedPlugin plugin;
         TestServer other = TestServer.start(dir);
         try (other) {
@@ -561,6 +688,42 @@ class PluginTest {
     /**
      * @param info the kijkbuis-plugin.json to put in it, if any
      */
+    /**
+     * @return a plugin as admins see it, by its ID
+     */
+    @NotNull
+    private static JsonObject plugin(@NotNull String id) throws Exception {
+        return json(server.get("/api/plugins", admin)).getAsJsonObject().getAsJsonArray("plugins").asList().stream()
+                .map(JsonElement::getAsJsonObject)
+                .filter((plugin) -> !plugin.get("id").isJsonNull() && plugin.get("id").getAsString().equals(id))
+                .findFirst().orElseThrow();
+    }
+
+    /**
+     * @return a plugin's ID, whether it's running, whether it's on, and the start of what's wrong with it, as text, with
+     * an empty one for null
+     */
+    @NotNull
+    private static List<String> status(@NotNull JsonObject plugin) {
+        String problem = plugin.get("problem").isJsonNull() ? "" : plugin.get("problem").getAsString();
+        String start = List.of("it failed to start", "its main class nl.example.Missing doesn't exist", "a plugin with ID test is there already",
+                "its ID must be lowercase letters", "it has no kijkbuis-plugin.json", "it can't be read", "it's made for Kijkbuis 99.0").stream()
+                .filter(problem::startsWith).findFirst().orElse(problem);
+        return List.of(plugin.get("id").isJsonNull() ? "" : plugin.get("id").getAsString(), plugin.get("running").toString(), plugin.get("on").toString(), start);
+    }
+
+    @NotNull
+    private static List<String> running(@NotNull TestServer server) {
+        return server.app().pluginManager().plugins().stream().map((plugin) -> plugin.info().id()).toList();
+    }
+
+    private static void assertUploadFails(byte @NotNull [] jar, @NotNull String error) throws Exception {
+        HttpResponse<String> response = server.sendBytes("POST", "/api/plugins", admin, jar);
+        assertEquals(400, response.statusCode(), response.body());
+        String message = json(response).getAsJsonObject().get("error").getAsString();
+        assertTrue(message.startsWith(error), message);
+    }
+
     private static void writeJar(@NotNull Path path, @Nullable String info) throws IOException {
         try (JarOutputStream jar = new JarOutputStream(Files.newOutputStream(path))) {
             jar.putNextEntry(new JarEntry(info != null ? PluginManager.INFO_FILE : "README.txt"));

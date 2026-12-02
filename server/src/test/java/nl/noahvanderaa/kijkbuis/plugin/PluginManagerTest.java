@@ -50,16 +50,16 @@ class PluginManagerTest {
     void readsIconsFromTheJar() throws Exception {
         Path jar = this.jar(Map.of("icon.png", PNG, "images/icon.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"/>".getBytes(StandardCharsets.UTF_8)));
 
-        LoadedPlugin.Icon png = PluginManager.readIcon(jar, info("icon.png"));
+        LoadedPlugin.Icon png = PluginManager.readIcon(jar, info("icon.png"), true);
         assertNotNull(png);
         assertEquals("image/png", png.contentType());
         assertTrue(Arrays.equals(PNG, png.data()));
 
-        LoadedPlugin.Icon svg = PluginManager.readIcon(jar, info("/images/icon.svg"));
+        LoadedPlugin.Icon svg = PluginManager.readIcon(jar, info("/images/icon.svg"), true);
         assertNotNull(svg, "A leading slash is fine");
         assertEquals("image/svg+xml", svg.contentType());
 
-        assertNull(PluginManager.readIcon(jar, info(null)), "Plugins don't need an icon");
+        assertNull(PluginManager.readIcon(jar, info(null), true), "Plugins don't need an icon");
     }
 
     @Test
@@ -67,9 +67,9 @@ class PluginManagerTest {
         byte[] huge = Arrays.copyOf(PNG, 1024 * 1024 + 1);
         Path jar = this.jar(Map.of("notes.txt", "Not an image".getBytes(StandardCharsets.UTF_8), "huge.png", huge));
 
-        assertNull(PluginManager.readIcon(jar, info("missing.png")));
-        assertNull(PluginManager.readIcon(jar, info("notes.txt")));
-        assertNull(PluginManager.readIcon(jar, info("huge.png")));
+        assertNull(PluginManager.readIcon(jar, info("missing.png"), true));
+        assertNull(PluginManager.readIcon(jar, info("notes.txt"), true));
+        assertNull(PluginManager.readIcon(jar, info("huge.png"), true));
     }
 
     @NotNull

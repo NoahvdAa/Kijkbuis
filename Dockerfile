@@ -29,6 +29,8 @@ RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon :server:instal
 # on Alpine so it matches the runtime image's C library.
 FROM eclipse-temurin:25-jdk-alpine AS java
 COPY --from=server /build/server/build/install/kijkbuis/lib /lib-to-scan
+# The built-in plugins can't use more than the runtime has either
+COPY --from=server /build/server/build/install/kijkbuis/builtin-plugins /lib-to-scan
 # jdeps finds what the code uses. jdk.charsets has the less common encodings, which an EPG could be in.
 RUN modules="$(jdeps --ignore-missing-deps --print-module-deps --multi-release 25 /lib-to-scan/*.jar)" \
     && jlink --add-modules "$modules,jdk.charsets" --strip-debug --no-man-pages --no-header-files --compress zip-6 \

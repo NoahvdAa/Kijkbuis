@@ -355,12 +355,30 @@ Admins also see `streamUrl` and `epgChannelOverride` on channels.
 
 ### Plugins
 
-- `GET /api/plugins` lists the enabled plugins, in the order they were enabled: `{ id, name, version, description,
-  apiVersion, iconUrl, pages }`. `description` and `iconUrl` can be `null`. `pages` are `{ id, title, subPages }`, the
-  pages the plugin adds to the admin screens, with `subPages` as `{ id, title }`. Link to them in the admin menu, with
-  the sub-pages below their page while it or one of them is open.
-- `iconUrl` is a path on Kijkbuis (`/api/plugins/<id>/icon?v=…`), which any logged-in user can load. The version
-  changes with the icon, so it can be cached for good.
+- `GET /api/plugins` lists every plugin Kijkbuis found, and every one that's running: `{ plugins, uploadsAllowed,
+  safeMode }`. The plugins are `{ id, file, name, version, description, apiVersion, iconUrl, builtIn, running, on,
+  removed, problem, pages }`, the built-in ones first. Grey out the ones that aren't `running`.
+  - `on` is whether it starts when Kijkbuis starts again, so a plugin that's `running` but not `on` stops then, and
+    the other way around. `removed` ones were deleted while they're running, so they stop then too. Changes only take
+    effect when Kijkbuis restarts, so say so when any are waiting.
+  - `id` is `null` when it can't be turned on or off, such as for a jar that isn't a plugin, or one with the ID of
+    another. `file` is the jar's name, `null` for removed ones. `name` is the jar's name for jars without one.
+    `version`, `description`, `apiVersion`, `iconUrl` and `problem` can be `null`.
+  - `problem` says why it can't start, or didn't when Kijkbuis started, such as `it's made for Kijkbuis 2.0, this is
+    Kijkbuis 1.4`. It starts with a lowercase letter, to follow something like "Can't start: ".
+  - `pages` are `{ id, title, subPages }`, the pages a running plugin adds to the admin screens, with `subPages` as
+    `{ id, title }`. Link to them in the admin menu, with the sub-pages below their page while it or one of them is
+    open.
+  - `safeMode` is whether Kijkbuis started without any plugins, because of `KIJKBUIS_SAFE_MODE`.
+- `PATCH /api/plugins/<id>` with `{ "on": true }` or `false` turns a plugin on or off for when Kijkbuis starts
+  again, and responds with the plugin.
+- `POST /api/plugins` with a plugin's jar as the body adds it, or replaces the plugin with its ID. It's off until it's
+  turned on. It responds `201` with the plugin, `400` with an `error` saying why it's not a plugin Kijkbuis can load
+  or can't be uploaded, `413` if it's over 50 MB, or `403` if `uploadsAllowed` is `false`.
+- `DELETE /api/plugins/<id>` deletes a plugin that isn't `builtIn`, keeping its data. Add `?data=true` to delete
+  its data too, which only works when it isn't running. `409` says why it can't be deleted.
+- `iconUrl` is a path on Kijkbuis (`/api/plugins/<id>/icon?v=…`). Any logged-in user can load a running plugin's,
+  and admins the others' too. The version changes with the icon, so it can be cached for good.
 - `GET /api/plugins/<id>/pages/<page id>` puts a page together: `{ plugin, parent, id, title, sections }`, with
   sections like the ones in "Plugin sections". Pass what's filled in in its filters as the query, such as
   `?days=30&user=noah`. For a sub-page, add its ID: `/api/plugins/<id>/pages/<page id>/<sub-page id>`. `parent` is the

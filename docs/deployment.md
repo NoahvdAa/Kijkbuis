@@ -61,8 +61,15 @@ services:
 - Audio is always converted to AAC, which is cheap next to video. Channels with several audio tracks (up to 8) have
   each converted, so viewers can switch between them.
 - Outside Docker, build the frontend with `npm run build` and point `server.frontend-dir` at `frontend/dist`.
-- Plugins go in `data/plugins`, which Kijkbuis creates on its first start. Restart it to load new ones, see
-  [plugins.md](plugins.md). Each plugin keeps its data in a directory named after it next to the jars.
+- Plugins that come with Kijkbuis are on to begin with. Others go in `data/plugins`, which Kijkbuis creates on its
+  first start, and are off until an admin turns them on. Changes take effect when Kijkbuis restarts, see
+  [plugins.md](plugins.md). Every plugin keeps its data in a directory named after it in `data/plugins`.
+- Admins can only upload plugins when `plugins.allow-uploads` is `true`. A plugin can do anything Kijkbuis can, so that
+  lets any admin run code on the server.
+- If a plugin keeps Kijkbuis from working, set the environment variable `KIJKBUIS_SAFE_MODE=true` to start without
+  any plugins, and turn it off on the admin screens.
+- Outside Docker, `./gradlew :server:distZip` builds Kijkbuis with its built-in plugins into
+  `server/build/distributions`. Unpack it and run `bin/kijkbuis` with the path to the config.
 - Kijkbuis currently does NOT re-use connections to a source, nor does it provide a way to limit the number of
   concurrent viewers for a playlist. If you have a source that can only handle a few connections, consider putting a
   proxy in front of it that does connection pooling, like [Dispatcharr](https://github.com/dispatcharr/dispatcharr).

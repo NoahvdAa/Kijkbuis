@@ -42,6 +42,15 @@ idle-timeout-seconds = 30
 # How long to wait for a stream's first segment before giving up, in seconds.
 startup-timeout-seconds = 20
 
+# Plugins add features to Kijkbuis. Admins turn them on and off on the admin screens, which takes effect when Kijkbuis
+# restarts. Plugins that come with Kijkbuis are on to begin with, others are jars in the plugins directory next to this
+# config, which are off to begin with.
+[plugins]
+# Whether admins can upload plugins on the admin screens. A plugin can do anything Kijkbuis can, such as reading every
+# playlist's URL, so this lets anyone who's an admin run code on this server. Without it, adding plugins takes access
+# to the plugins directory.
+allow-uploads = false
+
 # Transcoding converts video to H.264, which every browser can play. It happens when a user picks a lower quality,
 # or automatically when their browser can't play a channel's video codec or the channel is interlaced. Only users with
 # the transcode privilege may transcode.

@@ -42,6 +42,7 @@ public class KijkbuisConfig {
     private DatabaseConfig database = new DatabaseConfig();
     private AuthConfig auth = new AuthConfig();
     private StreamingConfig streaming = new StreamingConfig();
+    private PluginsConfig plugins = new PluginsConfig();
     private TranscodingConfig transcoding = new TranscodingConfig();
 
     /**
@@ -147,6 +148,11 @@ public class KijkbuisConfig {
     @NotNull
     public StreamingConfig streaming() {
         return this.streaming;
+    }
+
+    @NotNull
+    public PluginsConfig plugins() {
+        return this.plugins;
     }
 
     @NotNull
@@ -284,6 +290,20 @@ public class KijkbuisConfig {
                 return EnumSet.allOf(Privilege.class);
             }
             return granted;
+        }
+
+    }
+
+    @ConfigSerializable
+    public static class PluginsConfig {
+
+        private boolean allowUploads = false;
+
+        /**
+         * @return whether admins can upload plugins, which lets them run code on the server
+         */
+        public boolean allowUploads() {
+            return this.allowUploads;
         }
 
     }

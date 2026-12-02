@@ -19,6 +19,11 @@ sourceSets {
     create("testPlugin")
 }
 
+// The plugins that come with Kijkbuis, as their jars. They're in the builtin-plugins directory of the installation.
+val builtInPlugins: Configuration by configurations.creating {
+    isTransitive = false
+}
+
 dependencies {
     implementation(project(":api"))
     implementation("org.apache.logging.log4j:log4j-api:2.25.2")
@@ -42,6 +47,8 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     "testPluginCompileOnly"(project(":api"))
+
+    builtInPlugins(project(":plugin-watchhistory"))
 }
 
 java {
@@ -65,6 +72,16 @@ application {
     mainClass = "nl.noahvanderaa.kijkbuis.KijkbuisApp"
     // sqlite-jdbc loads a native library
     applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
+}
+
+distributions {
+    main {
+        contents {
+            into("builtin-plugins") {
+                from(builtInPlugins)
+            }
+        }
+    }
 }
 
 val testPluginJar = tasks.register<Jar>("testPluginJar") {
