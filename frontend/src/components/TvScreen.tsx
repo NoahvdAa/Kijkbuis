@@ -763,13 +763,14 @@ function TvOverlay({user, visible, pickingMultiview, onPickingMultiviewChange, o
 function useAwake(element: RefObject<HTMLElement | null>): [boolean, () => void] {
     const [awake, setAwake] = useState(true);
     const timeout = useRef<number | undefined>(undefined);
+    const clickedFocus = useClickedFocus(element);
 
     const wake = useCallback(() => {
         setAwake(true);
         window.clearTimeout(timeout.current);
         const sleep = () => {
             const focused = document.activeElement;
-            if (focused instanceof HTMLElement && element.current?.contains(focused) && focused.matches(':focus-visible')) {
+            if (!clickedFocus.current && focused instanceof HTMLElement && element.current?.contains(focused) && focused.matches(':focus-visible')) {
                 timeout.current = window.setTimeout(sleep, CONTROLS_TIMEOUT);
             } else {
                 setAwake(false);
@@ -784,4 +785,55 @@ function useAwake(element: RefObject<HTMLElement | null>): [boolean, () => void]
     }, [wake]);
 
     return [awake, wake];
+}
+
+/**
+ * Tracks whether the focus in the element got there from a click, rather than from the keyboard or a screen reader. A
+ * clicked control keeps the focus, and browsers start outlining it like keyboard focus as soon as any key is pressed,
+ * such as a shortcut. That focus shouldn't keep the controls up, or they'd stay for good.
+ *
+ * @return whether the focus came from a click, as of when it last moved
+ */
+function useClickedFocus(element: RefObject<HTMLElement | null>): RefObject<boolean> {
+    const clickedFocus = useRef(false);
+
+    useEffect(() => {
+        const node = element.current;
+        if (!node) {
+            return;
+        }
+        // From when the pointer goes down until its click is done, the focus moves because of it. A tap only moves the
+        // focus just before its click, after the finger is lifted.
+        let clicking = false;
+        let done: number | undefined;
+        const onPointerDown = () => {
+            window.clearTimeout(done);
+            clicking = true;
+        };
+        const onClickDone = () => {
+            done = window.setTimeout(() => clicking = false);
+        };
+        const onKeyDown = () => {
+            window.clearTimeout(done);
+            clicking = false;
+        };
+        const onFocusIn = () => {
+            clickedFocus.current = clicking;
+        };
+        node.addEventListener('pointerdown', onPointerDown, true);
+        node.addEventListener('click', onClickDone, true);
+        node.addEventListener('pointercancel', onClickDone, true);
+        window.addEventListener('keydown', onKeyDown, true);
+        node.addEventListener('focusin', onFocusIn);
+        return () => {
+            window.clearTimeout(done);
+            node.removeEventListener('pointerdown', onPointerDown, true);
+            node.removeEventListener('click', onClickDone, true);
+            node.removeEventListener('pointercancel', onClickDone, true);
+            window.removeEventListener('keydown', onKeyDown, true);
+            node.removeEventListener('focusin', onFocusIn);
+        };
+    }, [element]);
+
+    return clickedFocus;
 }
