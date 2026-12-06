@@ -214,7 +214,7 @@ export function Player({
     const showBanner = bannerShownAt !== null && showControls && !pip && (stream.status === 'tuning' || stream.status === 'playing');
 
     // Keys for the screen the keyboard controls: i brings up its banner or hides it again, c turns its captions on or off,
-    // and d shows its stats
+    // m mutes it, f shows it fullscreen, and d shows its stats
     useEffect(() => {
         if (pip || !active || !tile.channelId) {
             return;
@@ -238,7 +238,12 @@ export function Player({
                 return;
             }
             if (event.key === 'f') {
-                if (container.current && canFullscreenVideo()) {
+                if (!multiview && document.fullscreenElement === document.documentElement) {
+                    // The whole TV is fullscreen already, which looks the same with one screen, so f leaves it instead
+                    document.exitFullscreen().catch(() => {
+                        // Already left fullscreen
+                    });
+                } else if (container.current && canFullscreenVideo()) {
                     toggleFullscreen(container.current, video.current);
                 }
                 return;
@@ -255,7 +260,7 @@ export function Player({
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [pip, active, tile.id, tile.channelId, tile.captions, tile.muted, hasCaptions, bannerShownAt, setCaptions, onWake, setMuted]);
+    }, [pip, active, multiview, tile.id, tile.channelId, tile.captions, tile.muted, hasCaptions, bannerShownAt, setCaptions, onWake, setMuted]);
 
     // The latest audio settings, for starting playback without restarting it whenever they change
     const audio = useRef(tile);
