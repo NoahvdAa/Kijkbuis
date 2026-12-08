@@ -93,6 +93,7 @@ final class SectionJson {
                     JsonObject item = new JsonObject();
                     item.addProperty("title", listItem.title());
                     item.addProperty("subtitle", listItem.subtitle());
+                    item.addProperty("description", listItem.description());
                     item.addProperty("detail", listItem.detail());
                     item.addProperty("time", listItem.time() != null ? listItem.time().toString() : null);
                     item.addProperty("imageUrl", httpUrl(listItem.imageUrl()));
@@ -101,6 +102,7 @@ final class SectionJson {
                 }
                 obj.add("items", items);
                 obj.addProperty("emptyText", list.emptyText());
+                obj.addProperty("layout", list.layout().name().toLowerCase(Locale.ROOT));
             }
             case Table table -> {
                 obj.addProperty("type", "table");

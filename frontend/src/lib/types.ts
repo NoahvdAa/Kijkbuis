@@ -184,7 +184,7 @@ export type PluginSection = {
 export type PluginComponent =
     | { type: 'text', text: string }
     | { type: 'stats', stats: { label: string, value: string }[] }
-    | { type: 'list', items: PluginListItem[], emptyText: string | null }
+    | { type: 'list', items: PluginListItem[], emptyText: string | null, layout: PluginListLayout }
     | { type: 'table', columns: string[], rows: PluginTableCell[][], emptyText: string | null }
     | PluginForm
     | PluginFilter;
@@ -192,9 +192,16 @@ export type PluginComponent =
 /** Text, a number, a time, a button that puts a channel on the TV, or nothing */
 export type PluginTableCell = string | number | { time: string } | { watch: string } | null;
 
+/**
+ * How a list shows its items: below each other, or side by side as cards to scroll through sideways. Layouts this
+ * frontend doesn't know are shown as rows.
+ */
+export type PluginListLayout = 'rows' | 'carousel';
+
 export type PluginListItem = {
     title: string
     subtitle: string | null
+    description: string | null
     detail: string | null
     /** When it happened */
     time: string | null

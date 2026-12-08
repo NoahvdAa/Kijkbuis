@@ -248,7 +248,7 @@ Each component has a `type`:
 |---------|-------------------------------------------------------------------------------------------------|
 | `text`  | `text`, with line breaks to keep                                                                |
 | `stats` | `stats`: `{ label, value }` each                                                                |
-| `list`  | `items`: `{ title, subtitle, detail, time, imageUrl, watch }` each, and `emptyText` for an empty list |
+| `list`  | `items`: `{ title, subtitle, description, detail, time, imageUrl, watch }` each, `emptyText` for an empty list, and `layout` |
 | `table` | `columns` (headings), `rows` (a cell per column each), and `emptyText` for an empty table       |
 | `form`  | `action`, `inputs`, `submitLabel` and `successText`, see below                                  |
 
@@ -274,8 +274,10 @@ When saving a form or loading a plugin's page (see "Plugins" below), send the br
 header, such as `Europe/Amsterdam` (`Intl.DateTimeFormat().resolvedOptions().timeZone`). Plugins use it to tell which
 days the user means. Without it, they get the server's.
 
-- Everything is plain text. A list's `emptyText`, and an item's `subtitle`, `detail`, `time`, `imageUrl` and `watch`
-  can be `null`.
+- Everything is plain text. A list's `emptyText`, and an item's `subtitle`, `description`, `detail`, `time`, `imageUrl`
+  and `watch` can be `null`.
+- A list's `layout` is `rows`, for items below each other, or `carousel`, for cards side by side with the image on top,
+  which scroll sideways. Show layouts you don't know as rows.
 - A table cell is text, a number, `{ time }`, `{ watch }` or `null`. Show numbers in the viewer's format, lined up on
   the right if their column has nothing else, and times in the viewer's time zone.
 - `watch` is a channel's ID. Show a Watch button that plays it, like picking it from the channels.

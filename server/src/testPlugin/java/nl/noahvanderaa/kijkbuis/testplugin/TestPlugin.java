@@ -123,7 +123,8 @@ public class TestPlugin implements KijkbuisPlugin, Listener, Supplier<List<Strin
 
         context.ui().registerViewerPage("tonight", "Tonight", (viewer, filters) -> List.of(new Section("On tonight",
                 new ItemList()
-                        .add(new ListItem("Journaal").subtitle("NPO 1").watch(TONIGHT_CHANNEL))
+                        .layout(ItemList.Layout.CAROUSEL)
+                        .add(new ListItem("Journaal").subtitle("NPO 1").description("The news of the day").watch(TONIGHT_CHANNEL))
                         .add(new ListItem("Nothing to watch")),
                 new Table("Channel", "").row("NPO 1", new WatchButton(TONIGHT_CHANNEL))
         ))).subPage("sports", "Sports", (viewer, filters) -> List.of(new Section("Sports", new Text("Only on a sub-page"))));

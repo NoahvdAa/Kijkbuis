@@ -58,3 +58,15 @@ export function ExitFullscreenIcon() {
         <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>
     </Icon>;
 }
+
+export function ArrowLeftIcon() {
+    return <Icon>
+        <path d="M15 5l-7 7 7 7"/>
+    </Icon>;
+}
+
+export function ArrowRightIcon() {
+    return <Icon>
+        <path d="M9 5l7 7-7 7"/>
+    </Icon>;
+}

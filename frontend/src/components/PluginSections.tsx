@@ -1,10 +1,12 @@
 import {useNavigate} from '@tanstack/react-router';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {formatDateTime} from '#/lib/time';
 import {useTv} from '#/lib/tv';
-import type {PluginComponent, PluginListItem, PluginSection, PluginTableCell} from '#/lib/types';
+import type {PluginComponent, PluginListItem, PluginListLayout, PluginSection, PluginTableCell} from '#/lib/types';
 import {AdminSection} from './admin/AdminParts';
 import {Button} from './Button';
 import {EpgImage} from './EpgImage';
+import {ArrowLeftIcon, ArrowRightIcon} from './Icons';
 import {SectionFilter} from './SectionFilter';
 import {SectionForm} from './SectionForm';
 
@@ -30,7 +32,7 @@ function Component({component, onFilter}: { component: PluginComponent, onFilter
         case 'stats':
             return <Stats stats={component.stats}/>;
         case 'list':
-            return <ItemList items={component.items} emptyText={component.emptyText}/>;
+            return <ItemList items={component.items} emptyText={component.emptyText} layout={component.layout}/>;
         case 'table':
             return <Table columns={component.columns} rows={component.rows} emptyText={component.emptyText}/>;
         case 'form':
@@ -55,11 +57,18 @@ function Stats({stats}: { stats: { label: string, value: string }[] }) {
     </dl>;
 }
 
-function ItemList({items, emptyText}: { items: PluginListItem[], emptyText: string | null }) {
+function ItemList({items, emptyText, layout}: {
+    items: PluginListItem[],
+    emptyText: string | null,
+    layout: PluginListLayout
+}) {
     if (items.length === 0) {
         return <p className="text-muted">{emptyText ?? 'Nothing here yet.'}</p>;
     }
+    return layout === 'carousel' ? <Carousel items={items}/> : <Rows items={items}/>;
+}
 
+function Rows({items}: { items: PluginListItem[] }) {
     // Items without an image keep an empty space for it, so the titles line up
     const hasImages = items.some((item) => item.imageUrl);
     return <ul className="divide-y divide-line border-y border-line">
@@ -70,6 +79,7 @@ function ItemList({items, emptyText}: { items: PluginListItem[], emptyText: stri
             <div className="grid min-w-0 flex-1 gap-1">
                 <p className="truncate">{item.title}</p>
                 {item.subtitle && <p className="truncate text-sm text-muted">{item.subtitle}</p>}
+                {item.description && <p className="line-clamp-2 text-sm text-muted">{item.description}</p>}
             </div>
             {(item.detail || item.time) &&
                 <div className="grid shrink-0 justify-items-end gap-1 font-mono text-sm text-muted tabular-nums">
@@ -79,6 +89,84 @@ function ItemList({items, emptyText}: { items: PluginListItem[], emptyText: stri
             {item.watch && <WatchButton channelId={item.watch} label={`Watch ${item.title}`}/>}
         </li>)}
     </ul>;
+}
+
+const scrollButtonClassName = 'absolute grid size-10 -translate-y-1/2 place-items-center border border-fg/70 bg-screen text-fg '
+    + 'transition-colors hover:bg-fg hover:text-screen focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+
+/**
+ * Items side by side as cards, which scroll sideways. The arrows scroll a screen of cards at a time, and only show
+ * while there's more that way.
+ */
+function Carousel({items}: { items: PluginListItem[] }) {
+    const scroller = useRef<HTMLUListElement>(null);
+    const [canScrollBack, setCanScrollBack] = useState(false);
+    const [canScrollOn, setCanScrollOn] = useState(false);
+
+    const update = useCallback(() => {
+        const element = scroller.current;
+        if (element) {
+            // Scroll positions can be fractions of a pixel, so the ends are a pixel wide
+            setCanScrollBack(element.scrollLeft > 1);
+            setCanScrollOn(element.scrollLeft + element.clientWidth < element.scrollWidth - 1);
+        }
+    }, []);
+
+    useEffect(() => {
+        update();
+        const observer = new ResizeObserver(update);
+        observer.observe(scroller.current!);
+        return () => observer.disconnect();
+    }, [update, items]);
+
+    function scroll(direction: -1 | 1) {
+        const element = scroller.current!;
+        const card = element.firstElementChild as HTMLElement;
+        const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
+        // As many whole cards as fit, so the one cut off at the edge comes into view first
+        const step = card.offsetWidth + gap;
+        const cards = Math.max(1, Math.floor((element.clientWidth + gap) / step));
+        const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        element.scrollBy({left: direction * cards * step, behavior: smooth ? 'smooth' : 'auto'});
+    }
+
+    // Items without an image keep an empty space for it, so the titles line up
+    const hasImages = items.some((item) => item.imageUrl);
+    // Next to the images, or halfway down the cards without them
+    const buttonTop = hasImages ? 'top-[calc(var(--card)*9/32)]' : 'top-1/2';
+    // Without min-w-0, the section's grid would grow to fit every card, rather than letting them scroll
+    return <div className="relative min-w-0 [--card:15rem] sm:[--card:16rem]">
+        <ul ref={scroller} onScroll={update}
+            className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain [scrollbar-width:thin]">
+            {items.map((item, index) => <li key={index}
+                                            className="flex w-(--card) shrink-0 snap-start flex-col border border-line">
+                {hasImages && <div className="aspect-video bg-raised">
+                    {item.imageUrl && <EpgImage src={item.imageUrl} lazy className="size-full object-cover"/>}
+                </div>}
+                <div className="flex flex-1 flex-col gap-1 p-3">
+                    <p className="line-clamp-2">{item.title}</p>
+                    {item.subtitle && <p className="truncate text-sm text-muted">{item.subtitle}</p>}
+                    {item.description && <p className="mt-1 line-clamp-3 text-sm text-muted">{item.description}</p>}
+                    {(item.detail || item.time || item.watch) &&
+                        <div className="mt-auto flex items-end justify-between gap-3 pt-3">
+                            <div className="grid gap-1 font-mono text-xs text-muted tabular-nums">
+                                {item.detail && <span>{item.detail}</span>}
+                                {item.time && <time dateTime={item.time}>{formatDateTime(item.time)}</time>}
+                            </div>
+                            {item.watch && <WatchButton channelId={item.watch} label={`Watch ${item.title}`}/>}
+                        </div>}
+                </div>
+            </li>)}
+        </ul>
+        {canScrollBack && <button type="button" aria-label="Scroll left" onClick={() => scroll(-1)}
+                                  className={`${scrollButtonClassName} ${buttonTop} left-2`}>
+            <ArrowLeftIcon/>
+        </button>}
+        {canScrollOn && <button type="button" aria-label="Scroll right" onClick={() => scroll(1)}
+                                className={`${scrollButtonClassName} ${buttonTop} right-2`}>
+            <ArrowRightIcon/>
+        </button>}
+    </div>;
 }
 
 function Table({columns, rows, emptyText}: { columns: string[], rows: PluginTableCell[][], emptyText: string | null }) {

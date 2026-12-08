@@ -324,9 +324,30 @@ context.ui().register(Slot.ACCOUNT, (viewer) -> List.of(new Section("Recently wa
 |------------|------------------------------------------------------------------------------------------------------|
 | `Text`     | A paragraph. Line breaks are kept.                                                                   |
 | `Stats`    | A row of figures with a label each. Format the figures yourself, such as `12 h`.                     |
-| `ItemList` | Rows with a title, and optionally a subtitle, a short detail, a time, a 16:9 thumbnail and a Watch button. With `emptyText` for when it has no rows. |
+| `ItemList` | Items with a title, and optionally a subtitle, a description, a short detail, a time, a 16:9 image and a Watch button. As rows, or as cards to scroll through sideways. See below. |
 | `Table`    | Rows with the same columns. See below.                                                               |
 | `Form`     | Inputs to fill in, and a button that saves them to the plugin's endpoint. See below.                |
+
+### Lists
+
+A list shows its items as rows below each other, with the image as a thumbnail in front. That suits long lists, such
+as a history. For a handful of things to pick from, such as what's on now, a carousel fits better: cards side by side,
+with the image on top, which viewers scroll through sideways or with the arrows next to them.
+
+```java
+ItemList onNow = new ItemList().layout(ItemList.Layout.CAROUSEL).emptyText("Nothing's on right now");
+for (Channel channel : context.channels().visibleTo(viewer)) {
+    Programme now = context.guide().now(channel);
+    if (now != null) {
+        onNow.add(new ListItem(now.title()).subtitle(channel.name()).description(now.description())
+                .imageUrl(now.backdropUrl()).watch(channel.id()));
+    }
+}
+```
+
+- Descriptions are cut off after two lines in rows, and three on cards.
+- When some items have an image, the others keep an empty space for it, so their titles line up.
+- `emptyText` is shown in place of a list without items, whatever its layout.
 
 ### Tables
 

@@ -370,7 +370,9 @@ class PluginTest {
         assertEquals("Tonight", page.get("title").getAsString());
         assertTrue(page.get("parent").isJsonNull());
         JsonArray components = page.getAsJsonArray("sections").get(0).getAsJsonObject().getAsJsonArray("components");
+        assertEquals("carousel", components.get(0).getAsJsonObject().get("layout").getAsString());
         JsonArray items = components.get(0).getAsJsonObject().getAsJsonArray("items");
+        assertEquals("The news of the day", items.get(0).getAsJsonObject().get("description").getAsString());
         assertEquals("5f2b8d1e-4c3a-4b7e-9a61-0d8e2f7c1b34", items.get(0).getAsJsonObject().get("watch").getAsString());
         assertTrue(items.get(1).getAsJsonObject().get("watch").isJsonNull());
         assertEquals(JsonParser.parseString("""
@@ -463,10 +465,10 @@ class PluginTest {
                 {"type": "stats", "stats": [{"label": "Streams stopped", "value": "42"}, {"label": "Watched", "value": "12 h"}]}
                 """), components.get(1));
         assertEquals(JsonParser.parseString("""
-                {"type": "list", "emptyText": "Nothing here", "items": [
-                    {"title": "Live show", "subtitle": "Live", "detail": "5 min", "time": "2026-10-28T20:00:00Z", "imageUrl": "https://example.com/live.png",
-                        "watch": null},
-                    {"title": "Sneaky", "subtitle": null, "detail": null, "time": null, "imageUrl": null, "watch": null}
+                {"type": "list", "emptyText": "Nothing here", "layout": "rows", "items": [
+                    {"title": "Live show", "subtitle": "Live", "description": null, "detail": "5 min", "time": "2026-10-28T20:00:00Z",
+                        "imageUrl": "https://example.com/live.png", "watch": null},
+                    {"title": "Sneaky", "subtitle": null, "description": null, "detail": null, "time": null, "imageUrl": null, "watch": null}
                 ]}
                 """), components.get(2), "Only http(s) images get through");
         assertEquals(JsonParser.parseString("""

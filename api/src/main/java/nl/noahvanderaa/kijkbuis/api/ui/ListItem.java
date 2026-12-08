@@ -13,6 +13,7 @@ public final class ListItem {
 
     private final String title;
     private String subtitle = null;
+    private String description = null;
     private String detail = null;
     private Instant time = null;
     private String imageUrl = null;
@@ -28,6 +29,16 @@ public final class ListItem {
     @NotNull
     public ListItem subtitle(@Nullable String subtitle) {
         this.subtitle = subtitle;
+        return this;
+    }
+
+    /**
+     * @param description a few sentences about it, such as what a programme is about. Long ones are cut off after a
+     *                    few lines.
+     */
+    @NotNull
+    public ListItem description(@Nullable String description) {
+        this.description = description;
         return this;
     }
 
@@ -76,6 +87,11 @@ public final class ListItem {
     @Nullable
     public String subtitle() {
         return this.subtitle;
+    }
+
+    @Nullable
+    public String description() {
+        return this.description;
     }
 
     @Nullable
