@@ -11,7 +11,7 @@ version = providers.gradleProperty("kijkbuisVersion").get()
 repositories {
     mavenLocal()
     mavenCentral()
-    maven("https://repo.bytecode.space/repository/maven-public/")
+    maven("https://repo.bytecode.space/maven-public/")
 }
 
 sourceSets {

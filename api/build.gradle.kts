@@ -56,8 +56,8 @@ publishing {
         maven {
             name = "bytecodespace"
 
-            val releasesUrl = "https://repo.bytecode.space/repository/maven-releases/"
-            val snapshotsUrl = "https://repo.bytecode.space/repository/maven-snapshots/"
+            val releasesUrl = "https://repo.bytecode.space/maven-releases/"
+            val snapshotsUrl = "https://repo.bytecode.space/maven-snapshots/"
             url = uri(if (version.toString().endsWith("SNAPSHOT")) snapshotsUrl else releasesUrl)
 
             credentials(PasswordCredentials::class)

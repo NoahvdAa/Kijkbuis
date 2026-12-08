@@ -17,14 +17,14 @@ Plugins run inside Kijkbuis and can do anything it can, so only install plugins 
 
 ## Setting up a project
 
-The API is published to `https://repo.bytecode.space/repository/maven-public/` as
+The API is published to `https://repo.bytecode.space/maven-public/` as
 `nl.noahvanderaa.kijkbuis:kijkbuis-api`, with snapshots of the next version (such as `1.0.0-SNAPSHOT`) from every push
 to master. Kijkbuis provides the API when it loads the plugin, so it's only needed to compile:
 
 ```kotlin
 repositories {
     mavenCentral()
-    maven("https://repo.bytecode.space/repository/maven-public/")
+    maven("https://repo.bytecode.space/maven-public/")
 }
 
 val kijkbuisApi = "1.0.0-SNAPSHOT"
