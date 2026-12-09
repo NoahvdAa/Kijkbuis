@@ -160,6 +160,22 @@ export type StreamMemory = {
 };
 
 /** A user as admins see them */
+/** A browser the user is logged in on */
+export type Session = {
+    id: string
+    /** Whether it's the browser asking */
+    current: boolean
+    /** Such as Firefox, or null if Kijkbuis doesn't recognise it */
+    browser: string | null
+    /** Such as macOS, or null if Kijkbuis doesn't recognise it */
+    os: string | null
+    createdAt: string
+    /** When it was last used, which includes watching */
+    lastSeenAt: string
+    /** When the user has to log in again there */
+    expiresAt: string
+};
+
 export type UserDetails = {
     id: string
     username: string

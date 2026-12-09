@@ -136,10 +136,31 @@ final class TestServer implements AutoCloseable {
     }
 
     /**
+     * Logs in as the given user, from a browser with the given user agent.
+     *
+     * @return the session cookie, ready to be used as a Cookie header
+     */
+    @NotNull
+    String login(@NotNull String subject, @NotNull String username, @NotNull List<String> groups, @NotNull String userAgent) throws Exception {
+        this.idp.nextUser(subject, username, groups);
+        return sessionCookie(this.loginCallback("/", Map.of("User-Agent", userAgent)));
+    }
+
+    /**
      * Goes through the whole login flow like a browser would, and returns the response to the final callback.
      */
     @NotNull
     HttpResponse<String> loginCallback(@NotNull String redirect) throws Exception {
+        return this.loginCallback(redirect, Map.of());
+    }
+
+    /**
+     * Goes through the whole login flow like a browser would, and returns the response to the final callback.
+     *
+     * @param callbackHeaders other headers to send along with the callback, which creates the session
+     */
+    @NotNull
+    HttpResponse<String> loginCallback(@NotNull String redirect, @NotNull Map<String, String> callbackHeaders) throws Exception {
         HttpResponse<String> start = this.get("/api/auth/login?redirect=" + URLEncoder.encode(redirect, StandardCharsets.UTF_8), null);
         assertEquals(302, start.statusCode(), start.body());
         assertTrue(location(start).startsWith(this.idp.issuer() + "/authorize?"));
@@ -148,7 +169,7 @@ final class TestServer implements AutoCloseable {
         HttpResponse<String> authorize = this.get(location(start), null);
         assertEquals(302, authorize.statusCode());
 
-        HttpResponse<String> callback = this.get(location(authorize), stateCookie);
+        HttpResponse<String> callback = this.send("GET", location(authorize), stateCookie, null, callbackHeaders);
         assertEquals(302, callback.statusCode(), callback.body());
         assertEquals("", cookie(callback, AuthCookies.LOGIN_STATE));
         return callback;

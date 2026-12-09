@@ -5,6 +5,7 @@ import io.undertow.server.HttpServerExchange;
 import io.undertow.util.StatusCodes;
 import nl.noahvanderaa.kijkbuis.KijkbuisApp;
 import nl.noahvanderaa.kijkbuis.api.user.Privilege;
+import nl.noahvanderaa.kijkbuis.auth.SessionManager;
 import nl.noahvanderaa.kijkbuis.http.ApiException;
 import nl.noahvanderaa.kijkbuis.http.AuthCookies;
 import nl.noahvanderaa.kijkbuis.user.User;
@@ -36,11 +37,12 @@ public abstract class AuthenticatedHandler implements HttpHandler {
 
     @Override
     public final void handleRequest(HttpServerExchange exchange) throws Exception {
-        User user = this.app.sessionManager().resolve(AuthCookies.read(exchange, AuthCookies.SESSION));
+        String token = AuthCookies.read(exchange, AuthCookies.SESSION);
+        User user = this.app.sessionManager().resolve(token);
         if (user == null) {
             throw new ApiException(StatusCodes.UNAUTHORIZED, "You are not logged in");
         }
-        this.app.userManager().markSeen(user.id());
+        this.app.lastSeenTracker().markSeen(SessionManager.idOf(token), user.id());
         if (this.requiredPrivilege != null && !user.hasPrivilege(this.requiredPrivilege)) {
             throw new ApiException(StatusCodes.FORBIDDEN, "You are not allowed to do this");
         }

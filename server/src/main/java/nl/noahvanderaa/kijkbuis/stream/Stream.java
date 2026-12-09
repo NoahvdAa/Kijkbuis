@@ -309,7 +309,7 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
      * @return the session that started the stream
      */
     @NotNull
-    String sessionId() {
+    public String sessionId() {
         return this.sessionId;
     }
 

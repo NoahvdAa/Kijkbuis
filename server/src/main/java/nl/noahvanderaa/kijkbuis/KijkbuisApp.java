@@ -11,6 +11,7 @@ import io.undertow.server.handlers.encoding.EncodingHandler;
 import io.undertow.server.handlers.encoding.GzipEncodingProvider;
 import io.undertow.util.Methods;
 import io.undertow.util.StatusCodes;
+import nl.noahvanderaa.kijkbuis.auth.LastSeenTracker;
 import nl.noahvanderaa.kijkbuis.auth.OidcClient;
 import nl.noahvanderaa.kijkbuis.auth.SessionManager;
 import nl.noahvanderaa.kijkbuis.channel.ChannelManager;
@@ -41,6 +42,9 @@ import nl.noahvanderaa.kijkbuis.http.handler.plugin.DeletePluginHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.plugin.ListPluginsHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.plugin.UpdatePluginHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.plugin.UploadPluginHandler;
+import nl.noahvanderaa.kijkbuis.http.handler.session.ListSessionsHandler;
+import nl.noahvanderaa.kijkbuis.http.handler.session.SignOutOtherSessionsHandler;
+import nl.noahvanderaa.kijkbuis.http.handler.session.SignOutSessionHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.stream.GetStreamFileHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.stream.ListProfilesHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.stream.ListStreamsHandler;
@@ -93,6 +97,7 @@ public class KijkbuisApp {
     private final EventBus eventBus = new EventBus();
     private final UiRegistry uiRegistry = new UiRegistry();
     private KijkbuisConfig config;
+    private LastSeenTracker lastSeenTracker;
     private UserManager userManager;
     private SessionManager sessionManager;
     private OidcClient oidcClient;
@@ -147,8 +152,9 @@ public class KijkbuisApp {
         this.config = KijkbuisConfig.load(configPath);
 
         this.database.initialize(Path.of(this.config.database().path()));
-        this.userManager = new UserManager(this.database, this.config.auth());
-        this.sessionManager = new SessionManager(this.database, this.userManager, this.config.auth().sessionLifetime());
+        this.lastSeenTracker = new LastSeenTracker(this.database);
+        this.userManager = new UserManager(this.database, this.config.auth(), this.lastSeenTracker);
+        this.sessionManager = new SessionManager(this.database, this.userManager, this.config.auth().sessionLifetime(), this.lastSeenTracker);
         this.channelManager = new ChannelManager(this.database);
         this.epgManager = new EpgManager(this.database, this.upstream);
         this.playlistManager = new PlaylistManager(this.database, this.channelManager, this.epgManager, this.upstream);
@@ -178,6 +184,9 @@ public class KijkbuisApp {
                 .get("/api/auth/callback", new CallbackHandler(this))
                 .post("/api/auth/logout", new LogoutHandler(this))
                 .get("/api/me", new GetCurrentUserHandler(this))
+                .get("/api/me/sessions", new ListSessionsHandler(this))
+                .delete("/api/me/sessions", new SignOutOtherSessionsHandler(this))
+                .delete("/api/me/sessions/{session}", new SignOutSessionHandler(this))
                 .get("/api/playlists", new ListPlaylistsHandler(this))
                 .post("/api/playlists", new CreatePlaylistHandler(this))
                 .get("/api/playlists/{playlist}", new GetPlaylistHandler(this))
@@ -265,7 +274,7 @@ public class KijkbuisApp {
             this.pluginManager.disableAll();
         }
         this.upstream.close();
-        if (this.userManager != null) {
+        if (this.lastSeenTracker != null) {
             new FlushLastSeenTask(this).run();
         }
         this.database.close();
@@ -305,6 +314,11 @@ public class KijkbuisApp {
     @NotNull
     public UserManager userManager() {
         return this.userManager;
+    }
+
+    @NotNull
+    public LastSeenTracker lastSeenTracker() {
+        return this.lastSeenTracker;
     }
 
     @NotNull

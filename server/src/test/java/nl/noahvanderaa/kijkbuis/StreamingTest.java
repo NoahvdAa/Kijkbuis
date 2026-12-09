@@ -580,6 +580,45 @@ class StreamingTest {
     }
 
     @Test
+    void signingOutAnotherSessionStopsItsStreams() throws Exception {
+        String phone = server.login("viewer-5", "loser", List.of());
+        String laptop = server.login("viewer-5", "loser", List.of());
+        JsonObject onPhone = startStream(phone, "Live", null, null);
+        assertEquals(200, server.get(onPhone.get("playlistUrl").getAsString(), null).statusCode());
+
+        // Playback URLs work without a session, so signing out alone wouldn't stop the stream
+        assertEquals(204, server.send("DELETE", "/api/me/sessions/" + currentSessionId(phone), laptop, null).statusCode());
+        assertEquals(404, server.get(onPhone.get("playlistUrl").getAsString(), null).statusCode());
+    }
+
+    @Test
+    void signingOutEverywhereElseStopsTheOtherSessionsStreams() throws Exception {
+        String phone = server.login("viewer-7", "quitter", List.of());
+        String laptop = server.login("viewer-7", "quitter", List.of());
+        JsonObject onPhone = startStream(phone, "Live", null, null);
+        assertEquals(200, server.get(onPhone.get("playlistUrl").getAsString(), null).statusCode());
+
+        assertEquals(204, server.send("DELETE", "/api/me/sessions", laptop, null).statusCode());
+        assertEquals(404, server.get(onPhone.get("playlistUrl").getAsString(), null).statusCode());
+    }
+
+    @Test
+    void watchingCountsAsUsingTheSession() throws Exception {
+        String session = server.login("viewer-6", "watcher", List.of());
+        JsonObject stream = startStream(session, "Live", null, null);
+        String sessionId = currentSessionId(session);
+        Instant before = Instant.now();
+        Thread.sleep(10L);
+
+        assertEquals(200, server.get(stream.get("playlistUrl").getAsString(), null).statusCode());
+        Instant lastSeenAt = server.app().sessionManager().listOf(UUID.fromString(json(server.get("/api/me", session)).getAsJsonObject().get("id").getAsString())).stream()
+                .filter((listed) -> listed.id().equals(sessionId))
+                .findFirst().orElseThrow().lastSeenAt();
+        assertTrue(lastSeenAt.isAfter(before), lastSeenAt + " should be after " + before);
+        stopStream(session, stream);
+    }
+
+    @Test
     void signingSomeoneOutStopsTheirStreams() throws Exception {
         String leaver = server.login("viewer-3", "leaver", List.of());
         JsonObject stream = startStream(leaver, "Live", null, null);
@@ -677,6 +716,16 @@ class StreamingTest {
         HttpResponse<String> response = server.send("POST", "/api/streams", session, startJson(channelName, quality, videoCodecs));
         assertEquals(201, response.statusCode(), response.body());
         return json(response).getAsJsonObject();
+    }
+
+    @NotNull
+    private static String currentSessionId(@NotNull String session) throws Exception {
+        for (JsonElement listed : json(server.get("/api/me/sessions", session)).getAsJsonArray()) {
+            if (listed.getAsJsonObject().get("current").getAsBoolean()) {
+                return listed.getAsJsonObject().get("id").getAsString();
+            }
+        }
+        throw new AssertionError("No session is marked as the current one");
     }
 
     private static void stopStream(@NotNull String session, @NotNull JsonObject stream) throws Exception {

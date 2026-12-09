@@ -18,9 +18,9 @@ public class FlushLastSeenTask implements Runnable {
     public void run() {
         // Catch everything, an exception would cancel all future runs of this task
         try {
-            this.app.userManager().flushLastSeen();
+            this.app.lastSeenTracker().flush();
         } catch (Exception ex) {
-            LOGGER.warn("Failed to save when users were last seen", ex);
+            LOGGER.warn("Failed to save when users and sessions were last seen", ex);
         }
     }
 

@@ -36,7 +36,7 @@ public class GetStreamFileHandler implements HttpHandler {
             throw new ApiException(StatusCodes.NOT_FOUND, "Stream not found");
         }
         // The player keeps fetching these, so someone who's only watching counts as active too
-        this.app.userManager().markSeen(stream.owner().id());
+        this.app.lastSeenTracker().markSeen(stream.sessionId(), stream.owner().id());
 
         String name = Requests.pathParam(exchange, "file");
         byte[] data = stream.file(name);

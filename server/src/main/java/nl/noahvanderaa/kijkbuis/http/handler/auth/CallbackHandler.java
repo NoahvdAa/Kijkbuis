@@ -2,6 +2,7 @@ package nl.noahvanderaa.kijkbuis.http.handler.auth;
 
 import io.undertow.server.HttpHandler;
 import io.undertow.server.HttpServerExchange;
+import io.undertow.util.Headers;
 import nl.noahvanderaa.kijkbuis.KijkbuisApp;
 import nl.noahvanderaa.kijkbuis.auth.OidcClient;
 import nl.noahvanderaa.kijkbuis.http.AuthCookies;
@@ -40,7 +41,7 @@ public class CallbackHandler implements HttpHandler {
 
         OidcClient.CompletedLogin login = this.app.oidcClient().completeLogin(params, browserState);
         User user = this.app.userManager().upsert(login.identity());
-        String token = this.app.sessionManager().create(user);
+        String token = this.app.sessionManager().create(user, exchange.getRequestHeaders().getFirst(Headers.USER_AGENT));
         LOGGER.info("{} logged in", user.username());
 
         AuthCookies.setSession(exchange, token, this.app.sessionManager().lifetime(), secure);

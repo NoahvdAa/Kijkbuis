@@ -1,6 +1,7 @@
 package nl.noahvanderaa.kijkbuis.user;
 
 import nl.noahvanderaa.kijkbuis.api.user.Users;
+import nl.noahvanderaa.kijkbuis.auth.LastSeenTracker;
 import nl.noahvanderaa.kijkbuis.auth.OidcIdentity;
 import nl.noahvanderaa.kijkbuis.config.KijkbuisConfig;
 import nl.noahvanderaa.kijkbuis.database.Database;
@@ -21,21 +22,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 public class UserManager implements Users {
 
     private final Database database;
     private final KijkbuisConfig.AuthConfig authConfig;
-    /**
-     * When users were seen since the last {@link #flushLastSeen()}. Nearly every request marks its user as seen, so
-     * this is kept in memory and written to the database in one go every now and then.
-     */
-    private final Map<UUID, Long> unsavedLastSeen = new ConcurrentHashMap<>();
+    private final LastSeenTracker lastSeenTracker;
 
-    public UserManager(@NotNull Database database, @NotNull KijkbuisConfig.AuthConfig authConfig) {
+    public UserManager(@NotNull Database database, @NotNull KijkbuisConfig.AuthConfig authConfig, @NotNull LastSeenTracker lastSeenTracker) {
         this.database = database;
         this.authConfig = authConfig;
+        this.lastSeenTracker = lastSeenTracker;
     }
 
     /**
@@ -93,42 +90,6 @@ public class UserManager implements Users {
     }
 
     /**
-     * Notes that a user is active right now. This doesn't touch the database, see {@link #flushLastSeen()}.
-     */
-    public void markSeen(@NotNull UUID id) {
-        this.unsavedLastSeen.put(id, System.currentTimeMillis());
-    }
-
-    /**
-     * Writes when users were last seen to the database, in one transaction.
-     */
-    public void flushLastSeen() throws SQLException {
-        if (this.unsavedLastSeen.isEmpty()) {
-            return;
-        }
-
-        Map<UUID, Long> flushing = new HashMap<>(this.unsavedLastSeen);
-        try (Connection connection = this.database.connection();
-             PreparedStatement statement = connection.prepareStatement("UPDATE users SET last_seen_at = MAX(last_seen_at, ?) WHERE id = ?")) {
-            connection.setAutoCommit(false);
-            try {
-                for (Map.Entry<UUID, Long> entry : flushing.entrySet()) {
-                    statement.setLong(1, entry.getValue());
-                    statement.setString(2, entry.getKey().toString());
-                    statement.addBatch();
-                }
-                statement.executeBatch();
-                connection.commit();
-            } catch (SQLException ex) {
-                connection.rollback();
-                throw ex;
-            }
-        }
-        // Only forgets the users that weren't seen again in the meantime
-        flushing.forEach(this.unsavedLastSeen::remove);
-    }
-
-    /**
      * @return every user that ever logged in, the most recently seen first
      */
     @NotNull
@@ -142,6 +103,8 @@ public class UserManager implements Users {
                 }
             }
 
+            // The database can be a minute behind
+            Map<UUID, Long> unsavedLastSeen = this.lastSeenTracker.unsavedUsersSeenAt();
             List<UserDetails> users = new ArrayList<>();
             try (PreparedStatement statement = connection.prepareStatement(
                     "SELECT u.id, u.username, u.display_name, u.created_at, u.last_seen_at, " +
@@ -153,8 +116,7 @@ public class UserManager implements Users {
                     while (resultSet.next()) {
                         UUID id = UUID.fromString(resultSet.getString("id"));
                         User user = this.user(id, resultSet.getString("username"), resultSet.getString("display_name"), groups.getOrDefault(id, Set.of()));
-                        // The database can be a minute behind
-                        long lastSeenAt = Math.max(resultSet.getLong("last_seen_at"), this.unsavedLastSeen.getOrDefault(id, 0L));
+                        long lastSeenAt = Math.max(resultSet.getLong("last_seen_at"), unsavedLastSeen.getOrDefault(id, 0L));
                         users.add(new UserDetails(user, Instant.ofEpochMilli(resultSet.getLong("created_at")),
                                 Instant.ofEpochMilli(lastSeenAt), resultSet.getInt("session_count")));
                     }

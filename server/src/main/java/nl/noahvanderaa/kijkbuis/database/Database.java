@@ -31,7 +31,8 @@ public class Database {
             migrator.registerMigrations(
                     ScriptMigration.fromResource("migrations/2026-10-26_12-00_Init.sql"),
                     ScriptMigration.fromResource("migrations/2026-11-30_09-30_LastSeen.sql"),
-                    ScriptMigration.fromResource("migrations/2026-12-02_10-00_PluginStates.sql")
+                    ScriptMigration.fromResource("migrations/2026-12-02_10-00_PluginStates.sql"),
+                    ScriptMigration.fromResource("migrations/2026-12-10_12-00_SessionDetails.sql")
             );
 
             if (migrator.migrateLatest()) {

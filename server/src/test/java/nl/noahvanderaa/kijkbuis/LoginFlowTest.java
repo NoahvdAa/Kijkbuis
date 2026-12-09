@@ -212,8 +212,22 @@ class LoginFlowTest {
         Instant seenAt = Instant.parse(listed.get("lastSeenAt").getAsString());
         assertTrue(seenAt.isAfter(Instant.parse(listed.get("createdAt").getAsString())), "Seen after logging in, before it's saved");
 
-        server.app().userManager().flushLastSeen();
+        server.app().lastSeenTracker().flush();
         assertEquals(seenAt.toString(), listedUser(admin, erinId).get("lastSeenAt").getAsString(), "Still seen then once it's saved");
+    }
+
+    @Test
+    void loggingOutBeforeItsSavedKeepsWhenTheUserWasLastSeen() throws Exception {
+        String admin = server.login("user-admin", "root", List.of("admins"));
+        String frank = server.login("user-frank", "frank", List.of());
+        Thread.sleep(10L);
+        String frankId = me(frank).get("id").getAsString();
+        Instant seenAt = Instant.parse(listedUser(admin, frankId).get("lastSeenAt").getAsString());
+
+        // Users are saved as seen through their sessions, which this one no longer has
+        assertEquals(204, server.send("POST", "/api/auth/logout", frank, null).statusCode());
+        server.app().lastSeenTracker().flush();
+        assertEquals(seenAt.toString(), listedUser(admin, frankId).get("lastSeenAt").getAsString());
     }
 
 }
