@@ -1,0 +1,20 @@
+{
+  "name": "Kijkbuis",
+  "short_name": "Kijkbuis",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#f4c430",
+  "background_color": "#111113",
+  "icons": [
+    {
+      "src": "/pwa/logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/pwa/logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
