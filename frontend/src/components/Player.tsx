@@ -62,6 +62,8 @@ type PlayerProps = {
     showControls: boolean
     /** Whether the TV's controls are showing, on any screen */
     tvAwake: boolean
+    /** Whether the screens are being moved and resized, which hides the controls */
+    arranging: boolean
     /** Whether this is the screen the keyboard controls, which is always the case without multiview */
     active: boolean
     /** The qualities the user can transcode to, none if they may not */
@@ -86,6 +88,7 @@ export function Player({
                            pip,
                            showControls,
                            tvAwake,
+                           arranging,
                            active,
                            profiles,
                            openMenu,
@@ -447,8 +450,9 @@ export function Player({
                     play();
                 }
             }}
-            // Inherits so the pointer hides along with the controls
-            className="absolute inset-0 cursor-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            // Inherits so the pointer hides along with the controls. The outline hides with them too: a clicked picture
+            // keeps the focus, and browsers outline it once any key is pressed, leaving a line around it while watching.
+            className={`absolute inset-0 cursor-[inherit] ${multiview && (tvAwake || arranging) ? 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent' : 'outline-none'}`}
         />}
 
         {/*

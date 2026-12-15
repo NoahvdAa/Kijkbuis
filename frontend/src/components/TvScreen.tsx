@@ -257,6 +257,7 @@ function TileView({
                 // In multiview, only the screen under the mouse and the selected one show their controls
                 showControls={awake && (!multiview || hovered || active || openMenu !== null)}
                 tvAwake={awake}
+                arranging={arranging}
                 active={active}
                 profiles={profiles}
                 openMenu={openMenu}
@@ -817,14 +818,24 @@ function useClickedFocus(element: RefObject<HTMLElement | null>): RefObject<bool
             window.clearTimeout(done);
             clicking = false;
         };
-        const onFocusIn = () => {
-            clickedFocus.current = clicking;
+        // Leaving the window takes the focus off a control, and coming back returns it, which says nothing about how it
+        // got there in the first place. The control stays the active element then, unlike when the focus moves.
+        let leftOn: EventTarget | null = null;
+        const onFocusOut = (event: FocusEvent) => {
+            leftOn = document.activeElement === event.target ? event.target : null;
+        };
+        const onFocusIn = (event: FocusEvent) => {
+            if (event.target !== leftOn) {
+                clickedFocus.current = clicking;
+            }
+            leftOn = null;
         };
         node.addEventListener('pointerdown', onPointerDown, true);
         node.addEventListener('click', onClickDone, true);
         node.addEventListener('pointercancel', onClickDone, true);
         window.addEventListener('keydown', onKeyDown, true);
         node.addEventListener('focusin', onFocusIn);
+        node.addEventListener('focusout', onFocusOut);
         return () => {
             window.clearTimeout(done);
             node.removeEventListener('pointerdown', onPointerDown, true);
@@ -832,6 +843,7 @@ function useClickedFocus(element: RefObject<HTMLElement | null>): RefObject<bool
             node.removeEventListener('pointercancel', onClickDone, true);
             window.removeEventListener('keydown', onKeyDown, true);
             node.removeEventListener('focusin', onFocusIn);
+            node.removeEventListener('focusout', onFocusOut);
         };
     }, [element]);
 
