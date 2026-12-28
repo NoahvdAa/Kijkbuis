@@ -33,7 +33,7 @@ public class SignOutSessionHandler extends AuthenticatedHandler {
         // Playback URLs don't need a session, so its streams would otherwise keep going
         this.app.streamManager().stopAllOfSession(sessionId);
 
-        if (sessionId.equals(SessionRequests.currentSessionId(exchange))) {
+        if (sessionId.equals(sessionId(exchange))) {
             AuthCookies.clearSession(exchange, this.app.config().server().secureCookies());
         } else {
             LOGGER.info("{} signed out one of their other sessions", user.username());

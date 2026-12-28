@@ -13,9 +13,10 @@ import java.time.Instant;
  * @param createdAt    when they first logged in
  * @param lastSeenAt   when they last used Kijkbuis
  * @param sessionCount how many browsers they're logged in on
+ * @param apiKeyCount  how many API keys they have that still work
  */
 public record UserDetails(@NotNull User user, @NotNull Instant createdAt, @NotNull Instant lastSeenAt,
-                          int sessionCount) implements KBSerializable {
+                          int sessionCount, int apiKeyCount) implements KBSerializable {
 
     @Override
     @NotNull
@@ -25,6 +26,7 @@ public record UserDetails(@NotNull User user, @NotNull Instant createdAt, @NotNu
         obj.addProperty("createdAt", this.createdAt.toString());
         obj.addProperty("lastSeenAt", this.lastSeenAt.toString());
         obj.addProperty("sessionCount", this.sessionCount);
+        obj.addProperty("apiKeyCount", this.apiKeyCount);
 
         return obj;
     }

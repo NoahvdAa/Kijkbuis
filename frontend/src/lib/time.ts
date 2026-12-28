@@ -41,6 +41,13 @@ export function formatDateTime(time: string | number): string {
 }
 
 /**
+ * @return the date with its year, for things that can be long from now, such as "27 Oct 2027"
+ */
+export function formatDate(time: string | number): string {
+    return new Date(time).toLocaleDateString([], {day: 'numeric', month: 'short', year: 'numeric'});
+}
+
+/**
  * @return Today, Tomorrow or Yesterday, or else the weekday and date
  */
 export function formatDay(time: number, now: number = Date.now()): string {

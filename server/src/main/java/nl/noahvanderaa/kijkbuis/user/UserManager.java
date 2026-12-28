@@ -108,17 +108,20 @@ public class UserManager implements Users {
             List<UserDetails> users = new ArrayList<>();
             try (PreparedStatement statement = connection.prepareStatement(
                     "SELECT u.id, u.username, u.display_name, u.created_at, u.last_seen_at, " +
-                            "(SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS session_count " +
+                            "(SELECT COUNT(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > ?) AS session_count, " +
+                            "(SELECT COUNT(*) FROM api_keys k WHERE k.user_id = u.id AND (k.expires_at IS NULL OR k.expires_at > ?)) AS api_key_count " +
                             "FROM users u"
             )) {
-                statement.setLong(1, System.currentTimeMillis());
+                long now = System.currentTimeMillis();
+                statement.setLong(1, now);
+                statement.setLong(2, now);
                 try (ResultSet resultSet = statement.executeQuery()) {
                     while (resultSet.next()) {
                         UUID id = UUID.fromString(resultSet.getString("id"));
                         User user = this.user(id, resultSet.getString("username"), resultSet.getString("display_name"), groups.getOrDefault(id, Set.of()));
                         long lastSeenAt = Math.max(resultSet.getLong("last_seen_at"), unsavedLastSeen.getOrDefault(id, 0L));
                         users.add(new UserDetails(user, Instant.ofEpochMilli(resultSet.getLong("created_at")),
-                                Instant.ofEpochMilli(lastSeenAt), resultSet.getInt("session_count")));
+                                Instant.ofEpochMilli(lastSeenAt), resultSet.getInt("session_count"), resultSet.getInt("api_key_count")));
                     }
                 }
             }

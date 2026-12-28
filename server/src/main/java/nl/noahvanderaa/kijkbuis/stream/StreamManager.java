@@ -91,7 +91,8 @@ public class StreamManager {
      * <p>
      * Likewise, a channel without sound plays with its video when the user picked audio only, at auto quality.
      *
-     * @param sessionId      the session starting it, so it's stopped when that session logs out
+     * @param sessionId      the session or API key starting it, so it's stopped when that session logs out or the key is
+     *                       revoked
      * @param profile        the quality the user picked, or null to pick automatically
      * @param audioOnly      whether the user picked audio only rather than a profile, which leaves the video out
      * @param playableCodecs the video codecs the user's browser can play

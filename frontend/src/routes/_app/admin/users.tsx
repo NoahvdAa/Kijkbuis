@@ -3,12 +3,19 @@ import {useCallback} from 'react';
 import {api} from '#/lib/api';
 import {useAction} from '#/lib/admin';
 import {formatAgo, useNow} from '#/lib/time';
-import type {UserDetails} from '#/lib/types';
+import type {ApiKey, UserDetails} from '#/lib/types';
+import {ApiKeyRow} from '#/components/ApiKeys';
 import {AdminSection, ConfirmButton, ErrorText} from '#/components/admin/AdminParts';
 import {PRIVILEGE_NAMES, Tags} from '#/components/Tags';
 
 export const Route = createFileRoute('/_app/admin/users')({
-    loader: () => api<UserDetails[]>('/api/users'),
+    loader: async () => {
+        const [users, apiKeys] = await Promise.all([
+            api<UserDetails[]>('/api/users'),
+            api<(ApiKey & { userId: string })[]>('/api/api-keys'),
+        ]);
+        return {users, apiKeys};
+    },
     component: UsersPage,
 });
 
@@ -16,15 +23,26 @@ export const Route = createFileRoute('/_app/admin/users')({
  * Everyone who has logged in. Accounts come from the identity provider, so there's nothing to create or edit here.
  */
 function UsersPage() {
-    const users = Route.useLoaderData();
+    const {users, apiKeys} = Route.useLoaderData();
     const {user: me} = Route.useRouteContext();
     const now = useNow();
 
-    return <AdminSection title={`Users · ${users.length}`}>
-        <ul className="divide-y divide-line border-y border-line">
-            {users.map((user) => <li key={user.id}><UserRow user={user} isMe={user.id === me.id} now={now}/></li>)}
-        </ul>
-    </AdminSection>;
+    return <div className="grid gap-12">
+        <AdminSection title={`Users · ${users.length}`}>
+            <ul className="divide-y divide-line border-y border-line">
+                {users.map((user) => <li key={user.id}><UserRow user={user} isMe={user.id === me.id} now={now}/></li>)}
+            </ul>
+        </AdminSection>
+
+        {apiKeys.length > 0 && <AdminSection title={`API keys · ${apiKeys.length}`}>
+            <ul className="divide-y divide-line border-y border-line">
+                {apiKeys.map((key) => <li key={key.id}>
+                    <ApiKeyRow apiKey={key} now={now} path="/api/api-keys"
+                               owner={users.find((user) => user.id === key.userId)?.displayName}/>
+                </li>)}
+            </ul>
+        </AdminSection>}
+    </div>;
 }
 
 function UserRow({user, isMe, now}: { user: UserDetails, isMe: boolean, now: number }) {
@@ -40,6 +58,7 @@ function UserRow({user, isMe, now}: { user: UserDetails, isMe: boolean, now: num
             <p className="truncate text-sm text-muted">
                 {user.username} · seen {formatAgo(user.lastSeenAt, now)}
                 {user.sessionCount > 0 ? ` · on ${user.sessionCount} ${user.sessionCount === 1 ? 'browser' : 'browsers'}` : ' · signed out'}
+                {user.apiKeyCount > 0 && ` · ${user.apiKeyCount} API ${user.apiKeyCount === 1 ? 'key' : 'keys'}`}
             </p>
         </div>
         <div className="grid gap-2 text-sm">
@@ -51,8 +70,8 @@ function UserRow({user, isMe, now}: { user: UserDetails, isMe: boolean, now: num
         <div className="grid justify-items-start gap-2 lg:justify-items-end">
             <ConfirmButton
                 label="Sign out"
-                confirmLabel={isMe ? 'Sign me out everywhere' : 'Sign out everywhere'}
-                disabled={signOut.pending || (user.sessionCount === 0 && !isMe)}
+                confirmLabel={user.apiKeyCount > 0 ? 'Sign out, revoke keys' : isMe ? 'Sign me out everywhere' : 'Sign out everywhere'}
+                disabled={signOut.pending || (user.sessionCount === 0 && user.apiKeyCount === 0 && !isMe)}
                 onConfirm={() => signOut.run()}
             />
             {signOut.error && <ErrorText>{signOut.error}</ErrorText>}

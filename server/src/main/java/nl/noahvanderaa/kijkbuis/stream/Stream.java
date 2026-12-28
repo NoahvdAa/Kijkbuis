@@ -88,7 +88,7 @@ public class Stream implements nl.noahvanderaa.kijkbuis.api.stream.Stream, KBSer
 
     /**
      * @param owner           the user watching the stream
-     * @param sessionId       the session that started it, see {@link nl.noahvanderaa.kijkbuis.auth.SessionManager#idOf}
+     * @param sessionId       the session that started it, see {@link nl.noahvanderaa.kijkbuis.auth.SessionManager#idOf}, or the API key
      * @param channel         the channel being watched
      * @param quality         the quality it plays at, which is auto, audio or a transcoding profile ID
      * @param plan            how the video is encoded

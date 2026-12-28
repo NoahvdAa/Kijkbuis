@@ -29,10 +29,12 @@ public class SignOutUserHandler extends AuthenticatedHandler {
     public void handleRequest(@NotNull User user, @NotNull HttpServerExchange exchange) throws Exception {
         UUID userId = Requests.pathUuid(exchange, "user", "User not found");
         int sessions = this.app.sessionManager().deleteAllOf(userId);
+        // Someone who's signed out for good shouldn't be able to get back in with a script
+        int apiKeys = this.app.apiKeyManager().revokeAllOf(userId);
         // Playback URLs don't need a session, so their streams would otherwise keep going
         this.app.streamManager().kickAllOwnedBy(userId);
 
-        LOGGER.info("{} signed out user {} from {} sessions", user.username(), userId, sessions);
+        LOGGER.info("{} signed out user {} from {} sessions, and revoked their {} API keys", user.username(), userId, sessions, apiKeys);
         exchange.setStatusCode(StatusCodes.NO_CONTENT);
     }
 

@@ -11,6 +11,7 @@ import io.undertow.server.handlers.encoding.EncodingHandler;
 import io.undertow.server.handlers.encoding.GzipEncodingProvider;
 import io.undertow.util.Methods;
 import io.undertow.util.StatusCodes;
+import nl.noahvanderaa.kijkbuis.auth.ApiKeyManager;
 import nl.noahvanderaa.kijkbuis.auth.LastSeenTracker;
 import nl.noahvanderaa.kijkbuis.auth.OidcClient;
 import nl.noahvanderaa.kijkbuis.auth.SessionManager;
@@ -22,6 +23,10 @@ import nl.noahvanderaa.kijkbuis.epg.EpgManager;
 import nl.noahvanderaa.kijkbuis.http.ErrorHandler;
 import nl.noahvanderaa.kijkbuis.http.FrontendHandler;
 import nl.noahvanderaa.kijkbuis.http.Responses;
+import nl.noahvanderaa.kijkbuis.http.handler.apikey.CreateApiKeyHandler;
+import nl.noahvanderaa.kijkbuis.http.handler.apikey.ListApiKeysHandler;
+import nl.noahvanderaa.kijkbuis.http.handler.apikey.ListOwnApiKeysHandler;
+import nl.noahvanderaa.kijkbuis.http.handler.apikey.RevokeApiKeyHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.auth.CallbackHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.auth.LoginHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.auth.LogoutHandler;
@@ -100,6 +105,7 @@ public class KijkbuisApp {
     private LastSeenTracker lastSeenTracker;
     private UserManager userManager;
     private SessionManager sessionManager;
+    private ApiKeyManager apiKeyManager;
     private OidcClient oidcClient;
     private ChannelManager channelManager;
     private EpgManager epgManager;
@@ -155,6 +161,7 @@ public class KijkbuisApp {
         this.lastSeenTracker = new LastSeenTracker(this.database);
         this.userManager = new UserManager(this.database, this.config.auth(), this.lastSeenTracker);
         this.sessionManager = new SessionManager(this.database, this.userManager, this.config.auth().sessionLifetime(), this.lastSeenTracker);
+        this.apiKeyManager = new ApiKeyManager(this.database);
         this.channelManager = new ChannelManager(this.database);
         this.epgManager = new EpgManager(this.database, this.upstream);
         this.playlistManager = new PlaylistManager(this.database, this.channelManager, this.epgManager, this.upstream);
@@ -187,6 +194,9 @@ public class KijkbuisApp {
                 .get("/api/me/sessions", new ListSessionsHandler(this))
                 .delete("/api/me/sessions", new SignOutOtherSessionsHandler(this))
                 .delete("/api/me/sessions/{session}", new SignOutSessionHandler(this))
+                .get("/api/me/api-keys", new ListOwnApiKeysHandler(this))
+                .post("/api/me/api-keys", new CreateApiKeyHandler(this))
+                .delete("/api/me/api-keys/{key}", new RevokeApiKeyHandler(this, false))
                 .get("/api/playlists", new ListPlaylistsHandler(this))
                 .post("/api/playlists", new CreatePlaylistHandler(this))
                 .get("/api/playlists/{playlist}", new GetPlaylistHandler(this))
@@ -205,6 +215,8 @@ public class KijkbuisApp {
                 .delete("/api/streams/{stream}", new StopStreamHandler(this))
                 .get("/api/users", new ListUsersHandler(this))
                 .delete("/api/users/{user}/sessions", new SignOutUserHandler(this))
+                .get("/api/api-keys", new ListApiKeysHandler(this))
+                .delete("/api/api-keys/{key}", new RevokeApiKeyHandler(this, true))
                 .get("/api/ui/{slot}", new ListSectionsHandler(this))
                 .get("/api/plugins", new ListPluginsHandler(this))
                 .post("/api/plugins", new UploadPluginHandler(this))
@@ -324,6 +336,11 @@ public class KijkbuisApp {
     @NotNull
     public SessionManager sessionManager() {
         return this.sessionManager;
+    }
+
+    @NotNull
+    public ApiKeyManager apiKeyManager() {
+        return this.apiKeyManager;
     }
 
     @NotNull

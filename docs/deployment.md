@@ -70,6 +70,17 @@ services:
   any plugins, and turn it off on the admin screens.
 - Outside Docker, `./gradlew :server:distZip` builds Kijkbuis with its built-in plugins into
   `server/build/distributions`. Unpack it and run `bin/kijkbuis` with the path to the config.
+- Scripts can use the API with a key instead of logging in, which anyone can make on their account page. For example,
+  an admin's key can refresh a playlist and its guide when the provider has a new EPG. The playlist's ID is at the end
+  of its URL on the admin screens:
+
+  ```bash
+  curl -X POST -H "Authorization: Bearer kijkbuis_..." https://kijkbuis.example.com/api/playlists/<id>/refresh
+  ```
+
+  A key can do everything its owner can, so an admin's is worth as much as their login. Kijkbuis only learns about
+  changes in the identity provider when someone logs in, and scripts don't. To cut someone off right away, sign them
+  out on the Users page, which revokes their keys too.
 - Kijkbuis currently does NOT re-use connections to a source, nor does it provide a way to limit the number of
   concurrent viewers for a playlist. If you have a source that can only handle a few connections, consider putting a
   proxy in front of it that does connection pooling, like [Dispatcharr](https://github.com/dispatcharr/dispatcharr).

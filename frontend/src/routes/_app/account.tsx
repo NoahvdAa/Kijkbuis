@@ -5,7 +5,8 @@ import {useAction} from '#/lib/admin';
 import {logout} from '#/lib/auth';
 import {loadPluginSections} from '#/lib/plugins';
 import {formatAgo, useNow} from '#/lib/time';
-import type {Session} from '#/lib/types';
+import type {ApiKey, Session} from '#/lib/types';
+import {OwnApiKeys} from '#/components/ApiKeys';
 import {MenuScreen} from '#/components/MenuScreen';
 import {Button} from '#/components/Button';
 import {PluginSections} from '#/components/PluginSections';
@@ -14,18 +15,19 @@ import {AdminSection, ConfirmButton, ErrorText} from '#/components/admin/AdminPa
 
 export const Route = createFileRoute('/_app/account')({
     loader: async () => {
-        const [sections, sessions] = await Promise.all([
+        const [sections, sessions, apiKeys] = await Promise.all([
             loadPluginSections('account'),
             api<Session[]>('/api/me/sessions'),
+            api<ApiKey[]>('/api/me/api-keys'),
         ]);
-        return {sections, sessions};
+        return {sections, sessions, apiKeys};
     },
     component: AccountPage,
 });
 
 function AccountPage() {
     const {user} = Route.useRouteContext();
-    const {sections, sessions} = Route.useLoaderData();
+    const {sections, sessions, apiKeys} = Route.useLoaderData();
     const navigate = useNavigate();
     const [loggingOut, setLoggingOut] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -60,6 +62,10 @@ function AccountPage() {
 
         <div className="mt-12">
             <Sessions sessions={sessions}/>
+        </div>
+
+        <div className="mt-12">
+            <OwnApiKeys keys={apiKeys}/>
         </div>
 
         <div className="mt-12 grid justify-items-start gap-3">

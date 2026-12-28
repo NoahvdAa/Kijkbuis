@@ -5,9 +5,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import io.undertow.server.HttpServerExchange;
+import io.undertow.util.Headers;
 import io.undertow.util.HttpString;
 import io.undertow.util.PathTemplateMatch;
 import io.undertow.util.StatusCodes;
+import nl.noahvanderaa.kijkbuis.auth.ApiKeyManager;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -25,6 +27,7 @@ public final class Requests {
 
     private static final int MAX_JSON_BODY_SIZE = 64 * 1024;
     private static final HttpString TIME_ZONE_HEADER = HttpString.tryFromString("X-Time-Zone");
+    private static final String BEARER = "Bearer ";
 
     private Requests() {
     }
@@ -68,6 +71,22 @@ public final class Requests {
     @NotNull
     public static String pathParam(@NotNull HttpServerExchange exchange, @NotNull String name) {
         return exchange.getAttachment(PathTemplateMatch.ATTACHMENT_KEY).getParameters().get(name);
+    }
+
+    /**
+     * Reads the API key a script sent along, as {@code Authorization: Bearer kijkbuis_...}. Anything else in that header
+     * is left alone, since a proxy in front of Kijkbuis can use it for its own logins.
+     *
+     * @return the key, which may not exist, or null if there's none
+     */
+    @Nullable
+    public static String apiKey(@NotNull HttpServerExchange exchange) {
+        String authorization = exchange.getRequestHeaders().getFirst(Headers.AUTHORIZATION);
+        if (authorization == null || !authorization.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
+            return null;
+        }
+        String token = authorization.substring(BEARER.length()).strip();
+        return ApiKeyManager.isKey(token) ? token : null;
     }
 
     @Nullable

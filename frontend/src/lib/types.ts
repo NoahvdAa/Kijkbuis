@@ -187,6 +187,18 @@ export type UserDetails = {
     lastSeenAt: string
     /** How many browsers they're logged in on */
     sessionCount: number
+    /** How many API keys they have that still work */
+    apiKeyCount: number
+};
+
+/** A key that lets a script use the API as its owner. The key itself is only sent once, when it's made. */
+export type ApiKey = {
+    id: string
+    name: string
+    createdAt: string
+    lastUsedAt: string | null
+    /** When it stops working, or null if it doesn't */
+    expiresAt: string | null
 };
 
 /** A section a plugin adds to a page */

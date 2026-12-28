@@ -22,7 +22,7 @@ public class ListSessionsHandler extends AuthenticatedHandler {
 
     @Override
     public void handleRequest(@NotNull User user, @NotNull HttpServerExchange exchange) throws Exception {
-        String currentId = SessionRequests.currentSessionId(exchange);
+        String currentId = sessionId(exchange);
 
         JsonArray sessions = new JsonArray();
         for (Session session : this.app.sessionManager().listOf(user.id())) {

@@ -6,10 +6,6 @@ import nl.noahvanderaa.kijkbuis.user.UserManager;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -17,10 +13,8 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -31,7 +25,6 @@ import java.util.UUID;
  */
 public class SessionManager {
 
-    private static final SecureRandom RANDOM = new SecureRandom();
     /**
      * User agents are only kept to tell sessions apart, which the start of one is plenty for.
      */
@@ -59,16 +52,14 @@ public class SessionManager {
      */
     @NotNull
     public String create(@NotNull User user, @Nullable String userAgent) throws SQLException {
-        byte[] tokenBytes = new byte[32];
-        RANDOM.nextBytes(tokenBytes);
-        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
+        String token = Tokens.generate();
 
         long now = System.currentTimeMillis();
         try (Connection connection = this.database.connection();
              PreparedStatement statement = connection.prepareStatement(
                      "INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?, ?)"
              )) {
-            statement.setString(1, hash(token));
+            statement.setString(1, Tokens.hash(token));
             statement.setString(2, user.id().toString());
             statement.setLong(3, now);
             statement.setLong(4, now);
@@ -98,7 +89,7 @@ public class SessionManager {
                      "SELECT u.id, u.username, u.display_name, g.group_name FROM sessions s JOIN users u ON u.id = s.user_id " +
                              "LEFT JOIN user_groups g ON g.user_id = u.id WHERE s.token_hash = ? AND s.expires_at > ?"
              )) {
-            statement.setString(1, hash(token));
+            statement.setString(1, Tokens.hash(token));
             statement.setLong(2, System.currentTimeMillis());
             try (ResultSet resultSet = statement.executeQuery()) {
                 if (!resultSet.next()) {
@@ -123,7 +114,7 @@ public class SessionManager {
     public void delete(@NotNull String token) throws SQLException {
         try (Connection connection = this.database.connection();
              PreparedStatement statement = connection.prepareStatement("DELETE FROM sessions WHERE token_hash = ?")) {
-            statement.setString(1, hash(token));
+            statement.setString(1, Tokens.hash(token));
             statement.executeUpdate();
         }
     }
@@ -226,17 +217,7 @@ public class SessionManager {
      */
     @NotNull
     public static String idOf(@NotNull String token) {
-        return hash(token);
-    }
-
-    @NotNull
-    private static String hash(@NotNull String token) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 is not available", ex);
-        }
+        return Tokens.hash(token);
     }
 
 }

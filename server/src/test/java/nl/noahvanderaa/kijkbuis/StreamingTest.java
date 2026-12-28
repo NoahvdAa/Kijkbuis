@@ -603,6 +603,21 @@ class StreamingTest {
     }
 
     @Test
+    void revokingAnApiKeyStopsItsStreams() throws Exception {
+        String session = server.login("viewer-8", "scripter", List.of());
+        JsonObject key = json(server.send("POST", "/api/me/api-keys", session, "{\"name\": \"Player\"}")).getAsJsonObject();
+        Map<String, String> headers = Map.of("Authorization", "Bearer " + key.get("token").getAsString());
+        HttpResponse<String> response = server.send("POST", "/api/streams", null, startJson("Live", null, null), headers);
+        assertEquals(201, response.statusCode(), response.body());
+        String playlistUrl = json(response).getAsJsonObject().get("playlistUrl").getAsString();
+        assertEquals(200, server.get(playlistUrl, null).statusCode());
+
+        // Playback URLs work without a key, so revoking it alone wouldn't stop the stream
+        assertEquals(204, server.send("DELETE", "/api/me/api-keys/" + key.get("id").getAsString(), session, null).statusCode());
+        assertEquals(404, server.get(playlistUrl, null).statusCode());
+    }
+
+    @Test
     void watchingCountsAsUsingTheSession() throws Exception {
         String session = server.login("viewer-6", "watcher", List.of());
         JsonObject stream = startStream(session, "Live", null, null);

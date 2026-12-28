@@ -5,11 +5,9 @@ import com.google.gson.JsonObject;
 import io.undertow.server.HttpServerExchange;
 import io.undertow.util.StatusCodes;
 import nl.noahvanderaa.kijkbuis.KijkbuisApp;
-import nl.noahvanderaa.kijkbuis.auth.SessionManager;
 import nl.noahvanderaa.kijkbuis.channel.Channel;
 import nl.noahvanderaa.kijkbuis.config.KijkbuisConfig;
 import nl.noahvanderaa.kijkbuis.http.ApiException;
-import nl.noahvanderaa.kijkbuis.http.AuthCookies;
 import nl.noahvanderaa.kijkbuis.http.Requests;
 import nl.noahvanderaa.kijkbuis.http.Responses;
 import nl.noahvanderaa.kijkbuis.http.handler.AuthenticatedHandler;
@@ -21,7 +19,6 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -93,9 +90,7 @@ public class StartStreamHandler extends AuthenticatedHandler {
             throw new ApiException(StatusCodes.NOT_FOUND, "Channel not found");
         }
 
-        // The request is authenticated, so it has a session cookie
-        String sessionId = SessionManager.idOf(Objects.requireNonNull(AuthCookies.read(exchange, AuthCookies.SESSION)));
-        Stream stream = this.app.streamManager().start(user, sessionId, channel, profile, audioOnly, videoCodecs);
+        Stream stream = this.app.streamManager().start(user, sessionId(exchange), channel, profile, audioOnly, videoCodecs);
         Responses.json(exchange, StatusCodes.CREATED, stream.serialize(user));
     }
 

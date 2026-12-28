@@ -24,7 +24,7 @@ public class SignOutOtherSessionsHandler extends AuthenticatedHandler {
 
     @Override
     public void handleRequest(@NotNull User user, @NotNull HttpServerExchange exchange) throws Exception {
-        List<String> removed = this.app.sessionManager().deleteAllOfExcept(user.id(), SessionRequests.currentSessionId(exchange));
+        List<String> removed = this.app.sessionManager().deleteAllOfExcept(user.id(), sessionId(exchange));
         // Playback URLs don't need a session, so their streams would otherwise keep going
         for (String sessionId : removed) {
             this.app.streamManager().stopAllOfSession(sessionId);

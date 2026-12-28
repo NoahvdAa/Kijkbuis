@@ -349,11 +349,31 @@ Admins also see `streamUrl` and `epgChannelOverride` on channels.
 ### Users
 
 - `GET /api/users` lists everyone who ever logged in, most recently seen first: `{ id, username, displayName,
-  privileges, groups, createdAt, lastSeenAt, sessionCount }`. `lastSeenAt` is when they last used Kijkbuis, which
-  includes watching a stream.
-- `DELETE /api/users/<id>/sessions` signs a user out everywhere and stops their streams, like stopping them one by one
-  does. Their groups are read again
-  when they log back in, so this applies group changes in the identity provider right away.
+  privileges, groups, createdAt, lastSeenAt, sessionCount, apiKeyCount }`. `lastSeenAt` is when they last used
+  Kijkbuis, which includes watching a stream, but not other requests with their API keys. `apiKeyCount` leaves out
+  expired keys.
+- `DELETE /api/users/<id>/sessions` signs a user out everywhere, stops their streams, like stopping them one by one
+  does, and revokes their API keys. Their groups are read again when they log back in, so this applies group changes in
+  the identity provider right away.
+
+### API keys
+
+Keys let scripts use the API as the user who made them, by sending them as `Authorization: Bearer kijkbuis_...` instead
+of the session cookie. A key can do everything its owner can.
+
+| Endpoint                          | Does                                                                          |
+|-----------------------------------|-------------------------------------------------------------------------------|
+| `GET /api/me/api-keys`            | Lists the user's own keys, the newest first                                   |
+| `POST /api/me/api-keys`           | Makes one: `{ name, expiresAt? }`                                             |
+| `DELETE /api/me/api-keys/<id>`    | Revokes one of the user's own keys, and stops the streams it started          |
+| `GET /api/api-keys`               | Lists everyone's keys, with the `userId` of their owner (admins only)         |
+| `DELETE /api/api-keys/<id>`       | Revokes anyone's key, and stops the streams it started (admins only)          |
+
+- Keys are `{ id, name, createdAt, lastUsedAt, expiresAt }`. `lastUsedAt` is `null` if it was never used, and can be a
+  minute behind. `expiresAt` is `null` if it doesn't expire. Expired keys stay listed until they're revoked.
+- Making a key responds `201` with the key and its `token`, which is what scripts send. It's the only time Kijkbuis
+  has it, so let the user copy it right away.
+- An unknown, revoked or expired key gets a `401`.
 
 ### Plugins
 
