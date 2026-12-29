@@ -537,6 +537,22 @@ class PluginTest {
     }
 
     @Test
+    void pluginsAddRoutes() throws Exception {
+        assertEquals(401, server.get("/api/plugins/test/routes/echo/values?text=a", null).statusCode());
+        HttpResponse<String> response = server.get("/api/plugins/test/routes/echo/values?text=%C3%A9%22", viewer);
+        assertEquals(200, response.statusCode());
+        assertEquals("{\"values\":[\"viewer\",\"é\\\"\",42,1.5,true,null,[]]}", response.body());
+
+        HttpResponse<String> refused = server.get("/api/plugins/test/routes/echo/values", viewer);
+        assertEquals(422, refused.statusCode());
+        assertEquals("text is missing", json(refused).getAsJsonObject().get("error").getAsString());
+
+        HttpResponse<String> broken = server.get("/api/plugins/test/routes/broken", viewer);
+        assertEquals(500, broken.statusCode());
+        assertEquals("Something went wrong while handling this request", json(broken).getAsJsonObject().get("error").getAsString());
+    }
+
+    @Test
     void pluginsGetADatabaseOfTheirOwn() throws Exception {
         assertTrue(Files.isRegularFile(tempDir.resolve("plugins/test/test.db")));
         try (Connection connection = testPlugin().database().getConnection()) {

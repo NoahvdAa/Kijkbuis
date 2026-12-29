@@ -5,6 +5,7 @@ import nl.noahvanderaa.kijkbuis.api.channel.Channels;
 import nl.noahvanderaa.kijkbuis.api.epg.Guide;
 import nl.noahvanderaa.kijkbuis.api.event.EventManager;
 import nl.noahvanderaa.kijkbuis.api.event.Listener;
+import nl.noahvanderaa.kijkbuis.api.http.HttpManager;
 import nl.noahvanderaa.kijkbuis.api.plugin.KijkbuisPlugin;
 import nl.noahvanderaa.kijkbuis.api.plugin.PluginContext;
 import nl.noahvanderaa.kijkbuis.api.plugin.PluginInfo;
@@ -58,6 +59,7 @@ public final class LoadedPlugin implements PluginContext {
     private final System.Logger logger;
     private final EventManager events;
     private final UiManager ui;
+    private final HttpManager http;
     private final PluginScheduler scheduler;
     /**
      * Only opened once the plugin uses it, so plugins without a database don't get one
@@ -71,8 +73,8 @@ public final class LoadedPlugin implements PluginContext {
      * @param timer     the timer of the plugin's scheduler, which all plugins share
      */
     LoadedPlugin(@NotNull PluginInfo info, @Nullable Icon icon, @NotNull PluginClassLoader classLoader, @NotNull KijkbuisPlugin instance,
-                 @NotNull Path directory, @NotNull EventBus eventBus, @NotNull UiRegistry ui, @NotNull Guide guide, @NotNull Channels channels,
-                 @NotNull Users users, @NotNull ScheduledExecutorService timer) {
+                 @NotNull Path directory, @NotNull EventBus eventBus, @NotNull UiRegistry ui, @NotNull RouteRegistry routes, @NotNull Guide guide,
+                 @NotNull Channels channels, @NotNull Users users, @NotNull ScheduledExecutorService timer) {
         this.info = info;
         this.icon = icon;
         this.classLoader = classLoader;
@@ -139,6 +141,7 @@ public final class LoadedPlugin implements PluginContext {
                 };
             }
         };
+        this.http = (path, handler) -> routes.register(info, path, handler);
         this.scheduler = new PluginScheduler(info, timer);
     }
 
@@ -199,6 +202,12 @@ public final class LoadedPlugin implements PluginContext {
     @NotNull
     public UiManager ui() {
         return this.ui;
+    }
+
+    @Override
+    @NotNull
+    public HttpManager http() {
+        return this.http;
     }
 
     @Override

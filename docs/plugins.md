@@ -109,7 +109,7 @@ public class ExamplePlugin implements KijkbuisPlugin {
   again.
 - `onDisable` is called when Kijkbuis stops, after the last streams stopped, so the plugin hears about those first.
 - The `PluginContext` is what the plugin can do in Kijkbuis: register listeners, log, store data, look up
-  programmes and users, add to pages and schedule tasks. Keep it around if you need it later.
+  programmes and users, add to pages, add routes to the API and schedule tasks. Keep it around if you need it later.
 - `context.logger()` logs to Kijkbuis' log with the plugin's name. It's a `System.Logger`, so placeholders look like
   `{0}`.
 
@@ -426,8 +426,7 @@ context.ui().handleForm("settings", (viewer, values) -> {
   is no longer in the range. Look things up between those, or check one with `contains(instant)`.
   `values.timeZone()` is the viewer's time zone too, for days such as today.
 - Handlers are called on the request's thread, so they must be thread-safe.
-- Handlers only get the values, not the HTTP request itself. Handling requests fully is for a later version of the
-  API.
+- Handlers only get the values, not the HTTP request itself.
 
 ### Pages of its own
 
@@ -509,6 +508,63 @@ context.ui().registerPage("playback", "Playback", (viewer, filters) -> {
 - Providers are called on the request's thread, so they must be thread-safe and quick. One that throws is logged, and
   the page is shown without its sections.
 - Sections show up in the order plugins were enabled, then in the order their providers were registered.
+
+## Routes
+
+Plugins can add routes to Kijkbuis' API, so scripts and other services can get data from them:
+
+```java
+context.http().get("watched", (user, request) -> {
+    if (!user.hasPrivilege(Privilege.ADMIN)) {
+        throw new RequestException(403, "Only admins can see what someone watched");
+    }
+    String username = request.query("username");
+    if (username == null) {
+        throw new RequestException(400, "username is missing");
+    }
+    return Map.of("titles", this.titles(username));
+});
+```
+
+- The URL is `/api/plugins/<plugin id>/routes/<path>`. Paths are lowercase letters, digits and dashes, with slashes in
+  between.
+- What the handler returns is sent as JSON. Use maps, lists, text, numbers, booleans and null.
+- Throw a `RequestException` to respond with an error. Anything else that's thrown is logged, and the response
+  is a 500 without the details.
+- Only GET requests are supported.
+- Handlers are called on the request's thread, so they must be thread-safe.
+
+Everyone who can log in to Kijkbuis can make requests to these, with their session or with an API key from their
+account page, which they send as `Authorization: Bearer kijkbuis_...`. The handler gets who that is, and has to check
+whether they may see what it responds with.
+
+### The watch history
+
+The watch history plugin has one route, `/api/plugins/watchhistory/routes/history`, which only admins can use:
+
+| Parameter    | What it is                                                               |
+|--------------|--------------------------------------------------------------------------|
+| `from`, `to` | The range to get the history of, in milliseconds since the epoch         |
+| `username`   | Optional: whose history to get, ignoring case. Leave it out for everyone |
+
+```json
+{
+  "sessions": [
+    {
+      "username": "someone",
+      "channelId": "9a1c...",
+      "channelName": "Channel 1",
+      "startedAt": 1767222000000,
+      "endedAt": 1767225600000,
+      "programmes": [
+        {"name": "The news", "startedAt": 1767222000000, "endedAt": 1767223800000}
+      ]
+    }
+  ]
+}
+```
+
+Sessions that are partly in the range are included as a whole. It responds with 404 if nobody has the username.
 
 ## What plugins can use
 

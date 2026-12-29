@@ -45,6 +45,7 @@ import nl.noahvanderaa.kijkbuis.http.handler.playlist.UpdatePlaylistHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.plugin.GetPluginIconHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.plugin.DeletePluginHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.plugin.ListPluginsHandler;
+import nl.noahvanderaa.kijkbuis.http.handler.plugin.PluginRouteHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.plugin.UpdatePluginHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.plugin.UploadPluginHandler;
 import nl.noahvanderaa.kijkbuis.http.handler.session.ListSessionsHandler;
@@ -67,6 +68,7 @@ import nl.noahvanderaa.kijkbuis.playlist.PlaylistManager;
 import nl.noahvanderaa.kijkbuis.plugin.EventBus;
 import nl.noahvanderaa.kijkbuis.plugin.PluginManager;
 import nl.noahvanderaa.kijkbuis.plugin.PluginStates;
+import nl.noahvanderaa.kijkbuis.plugin.RouteRegistry;
 import nl.noahvanderaa.kijkbuis.plugin.UiRegistry;
 import nl.noahvanderaa.kijkbuis.stream.StreamManager;
 import nl.noahvanderaa.kijkbuis.task.CleanupExpiredSessionsTask;
@@ -101,6 +103,7 @@ public class KijkbuisApp {
     private final LogoCache logoCache = new LogoCache(this.upstream);
     private final EventBus eventBus = new EventBus();
     private final UiRegistry uiRegistry = new UiRegistry();
+    private final RouteRegistry routeRegistry = new RouteRegistry();
     private KijkbuisConfig config;
     private LastSeenTracker lastSeenTracker;
     private UserManager userManager;
@@ -171,7 +174,7 @@ public class KijkbuisApp {
         // Before anything happens, so plugins hear about all of it
         LOGGER.info("Loading plugins...");
         this.pluginManager = new PluginManager(builtInPlugins, configPath.toAbsolutePath().resolveSibling("plugins"), VERSION, safeMode,
-                new PluginStates(this.database), this.eventBus, this.uiRegistry, this.epgManager, this.channelManager, this.userManager);
+                new PluginStates(this.database), this.eventBus, this.uiRegistry, this.routeRegistry, this.epgManager, this.channelManager, this.userManager);
         this.pluginManager.enableAll();
 
         LOGGER.info("Discovering identity provider...");
@@ -228,6 +231,7 @@ public class KijkbuisApp {
                 .get("/api/pages", new ListViewerPagesHandler(this))
                 .get("/api/pages/{plugin}/{page}", new GetPluginPageHandler(this, UiRegistry.Area.VIEWER))
                 .get("/api/pages/{plugin}/{page}/{subPage}", new GetPluginPageHandler(this, UiRegistry.Area.VIEWER))
+                .get("/api/plugins/{plugin}/routes/*", new PluginRouteHandler(this))
                 .post("/api/plugins/{plugin}/*", new SubmitFormHandler(this))
                 .get("/live/{token}/{file}", new GetStreamFileHandler(this))
                 .setFallbackHandler(this.fallbackHandler())
@@ -381,6 +385,11 @@ public class KijkbuisApp {
     @NotNull
     public UiRegistry uiRegistry() {
         return this.uiRegistry;
+    }
+
+    @NotNull
+    public RouteRegistry routeRegistry() {
+        return this.routeRegistry;
     }
 
 }

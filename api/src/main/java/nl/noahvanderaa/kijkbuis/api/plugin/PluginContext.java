@@ -3,6 +3,7 @@ package nl.noahvanderaa.kijkbuis.api.plugin;
 import nl.noahvanderaa.kijkbuis.api.channel.Channels;
 import nl.noahvanderaa.kijkbuis.api.epg.Guide;
 import nl.noahvanderaa.kijkbuis.api.event.EventManager;
+import nl.noahvanderaa.kijkbuis.api.http.HttpManager;
 import nl.noahvanderaa.kijkbuis.api.scheduler.Scheduler;
 import nl.noahvanderaa.kijkbuis.api.ui.UiManager;
 import nl.noahvanderaa.kijkbuis.api.user.Users;
@@ -65,6 +66,12 @@ public interface PluginContext {
      */
     @NotNull
     UiManager ui();
+
+    /**
+     * @return where the plugin adds routes to Kijkbuis' API, for scripts and other services
+     */
+    @NotNull
+    HttpManager http();
 
     /**
      * @return what runs the plugin's tasks later, or every so often

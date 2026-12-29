@@ -8,6 +8,7 @@ import nl.noahvanderaa.kijkbuis.api.event.Listener;
 import nl.noahvanderaa.kijkbuis.api.event.stream.StreamStartedEvent;
 import nl.noahvanderaa.kijkbuis.api.event.stream.StreamStartingEvent;
 import nl.noahvanderaa.kijkbuis.api.event.stream.StreamStoppedEvent;
+import nl.noahvanderaa.kijkbuis.api.http.RequestException;
 import nl.noahvanderaa.kijkbuis.api.plugin.KijkbuisPlugin;
 import nl.noahvanderaa.kijkbuis.api.plugin.PluginContext;
 import nl.noahvanderaa.kijkbuis.api.stream.Stream;
@@ -37,6 +38,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -146,6 +148,15 @@ public class TestPlugin implements KijkbuisPlugin, Listener, Supplier<List<Strin
         context.ui().handleForm("broken", (viewer, values) -> {
             throw new IllegalStateException("Broken on purpose");
         });
+
+        context.http().get("echo/values", (user, request) -> {
+            String text = request.query("text");
+            if (text == null) {
+                throw new RequestException(422, "text is missing");
+            }
+            return Map.of("values", Arrays.asList(user.username(), text, 42, 1.5, true, null, List.of()));
+        });
+        context.http().get("broken", (user, request) -> new Object());
     }
 
     @Override

@@ -105,6 +105,8 @@ tasks.test {
     val testPlugin = testPluginJar.flatMap { it.archiveFile }
     inputs.file(testPlugin)
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dkijkbuis.test-plugin=" + testPlugin.get().asFile.absolutePath) })
+    inputs.files(builtInPlugins)
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dkijkbuis.builtin-plugins=" + builtInPlugins.asPath) })
     // CI logs list every test, so it's clear they ran
     if (providers.environmentVariable("CI").isPresent) {
         testLogging {

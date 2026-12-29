@@ -82,6 +82,7 @@ public class PluginManager {
     private final PluginStates states;
     private final EventBus eventBus;
     private final UiRegistry ui;
+    private final RouteRegistry routes;
     private final Guide guide;
     private final Channels channels;
     private final Users users;
@@ -105,8 +106,8 @@ public class PluginManager {
      * @param safeMode         whether to start without any plugins, such as when one keeps Kijkbuis from working
      */
     public PluginManager(@Nullable Path builtInDirectory, @NotNull Path directory, @NotNull String kijkbuisVersion, boolean safeMode,
-                         @NotNull PluginStates states, @NotNull EventBus eventBus, @NotNull UiRegistry ui, @NotNull Guide guide,
-                         @NotNull Channels channels, @NotNull Users users) {
+                         @NotNull PluginStates states, @NotNull EventBus eventBus, @NotNull UiRegistry ui, @NotNull RouteRegistry routes,
+                         @NotNull Guide guide, @NotNull Channels channels, @NotNull Users users) {
         this.builtInDirectory = builtInDirectory;
         this.directory = directory;
         this.kijkbuisVersion = kijkbuisVersion;
@@ -114,6 +115,7 @@ public class PluginManager {
         this.states = states;
         this.eventBus = eventBus;
         this.ui = ui;
+        this.routes = routes;
         this.guide = guide;
         this.channels = channels;
         this.users = users;
@@ -159,6 +161,7 @@ public class PluginManager {
             }
             this.eventBus.unregisterAll(plugin.info());
             this.ui.unregisterAll(plugin.info());
+            this.routes.unregisterAll(plugin.info());
             plugin.close();
             LOGGER.info("Disabled {}", plugin.info().name());
         }
@@ -380,7 +383,7 @@ public class PluginManager {
             classLoader = new PluginClassLoader(info.id(), jar);
             KijkbuisPlugin instance = instantiate(info, classLoader);
             plugin = new LoadedPlugin(info, readIcon(jar, info, true), classLoader, instance, this.directory.resolve(info.id()), this.eventBus, this.ui,
-                    this.guide, this.channels, this.users, this.timer);
+                    this.routes, this.guide, this.channels, this.users, this.timer);
             migrate(plugin, jar);
             instance.onEnable(plugin);
             this.plugins.add(plugin);
@@ -394,6 +397,7 @@ public class PluginManager {
             this.startupProblems.put(info.id(), "it failed to start: " + ex);
             this.eventBus.unregisterAll(info);
             this.ui.unregisterAll(info);
+            this.routes.unregisterAll(info);
             close(plugin, classLoader);
         }
     }

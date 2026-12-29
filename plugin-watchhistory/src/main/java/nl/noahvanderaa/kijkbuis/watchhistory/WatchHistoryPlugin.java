@@ -2,6 +2,7 @@ package nl.noahvanderaa.kijkbuis.watchhistory;
 
 import nl.noahvanderaa.kijkbuis.api.plugin.KijkbuisPlugin;
 import nl.noahvanderaa.kijkbuis.api.plugin.PluginContext;
+import nl.noahvanderaa.kijkbuis.watchhistory.http.HistoryRoute;
 import nl.noahvanderaa.kijkbuis.watchhistory.page.OverviewPage;
 import nl.noahvanderaa.kijkbuis.watchhistory.session.SessionManager;
 import org.jetbrains.annotations.NotNull;
@@ -20,6 +21,7 @@ public class WatchHistoryPlugin implements KijkbuisPlugin {
         context.scheduler().runRepeating(Duration.ZERO, Duration.ofMinutes(5), this.sessionManager::autoSave);
 
         context.ui().registerPage("watch-history", "Watch History", new OverviewPage(this));
+        context.http().get("history", new HistoryRoute(this));
     }
 
     @NotNull
